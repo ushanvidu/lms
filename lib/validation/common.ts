@@ -108,6 +108,8 @@ export const tokenOverridesSchema = z
 // ---------------------------------------------------------------- teacher profile
 
 /** Results counters. The real number is rendered in HTML; animation only ever counts from it. */
+export type TokenOverrides = z.infer<typeof tokenOverridesSchema>;
+
 export const statsSchema = z
   .array(
     z

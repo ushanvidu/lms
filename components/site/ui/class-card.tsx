@@ -1,4 +1,4 @@
-import { ButtonLink } from "@/components/site/ui/button";
+import { ButtonLink, buttonClasses } from "@/components/site/ui/button";
 import { Card } from "@/components/site/ui/card";
 import { Tag } from "@/components/site/ui/tag";
 import { IconClock, IconMapPin } from "@/components/site/icons";
@@ -18,7 +18,10 @@ export type ClassCardProps = {
   seats?: string | null;
   seatsUrgent?: boolean;
   enrolLabel: string;
-  enrolHref: string;
+  /** null when the class is full: the button becomes a disabled label. */
+  enrolHref: string | null;
+  enrolExternal?: boolean;
+  detailsHref?: string;
   headingLevel?: 3 | 4;
 };
 
@@ -32,7 +35,15 @@ export function ClassCard(props: ClassCardProps) {
         <Tag>{props.modeLabel}</Tag>
       </div>
       <div>
-        <Heading className="tp-heading m-0 text-h3">{props.subject}</Heading>
+        <Heading className="tp-heading m-0 text-h3">
+          {props.detailsHref ? (
+            <a href={props.detailsHref} className="no-underline hover:underline">
+              {props.subject}
+            </a>
+          ) : (
+            props.subject
+          )}
+        </Heading>
         <p className="mt-1.5 text-small text-muted">{props.meta}</p>
       </div>
       <ul className="m-0 flex list-none flex-col gap-2.5 p-0 text-body">
@@ -63,9 +74,15 @@ export function ClassCard(props: ClassCardProps) {
           </p>
         ) : null}
       </div>
-      <ButtonLink href={props.enrolHref} variant="accent" className="w-full">
-        {props.enrolLabel}
-      </ButtonLink>
+      {props.enrolHref ? (
+        <ButtonLink href={props.enrolHref} variant="accent" className="w-full" {...(props.enrolExternal ? { rel: "noopener" } : {})}>
+          {props.enrolLabel}
+        </ButtonLink>
+      ) : (
+        <span aria-disabled="true" className={buttonClasses("outline", "md", "w-full cursor-not-allowed opacity-70")}>
+          {props.enrolLabel}
+        </span>
+      )}
     </Card>
   );
 }

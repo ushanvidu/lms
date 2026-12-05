@@ -29,7 +29,7 @@ Dev hosts (browsers resolve `*.localhost` to 127.0.0.1): `localhost:3000`, `app.
 1. Normalise the host (lowercase, strip the port) and classify it as platform / app / site.
 2. For site hosts, resolve the host to `{ siteId, slug, status, canonicalHost }` with `lib/tenancy/resolve.ts`: an in-process LRU (60 s TTL) over a Prisma lookup. Proxy can't use `'use cache'` (see the Next docs, `getting-started/proxy.md`).
 3. Redirect with 301 when the request host isn't the canonical host (subdomain → verified custom domain).
-4. Locale: `/` → `en`, `/si/*`, `/ta/*`; `/en/*` → 308 to the unprefixed path. A locale the site hasn't enabled returns 404.
+4. Locale (as built in phase 3): the proxy doesn't know a site's languages, so it only maps the URL. A leading `/en`, `/si` or `/ta` becomes the `[locale]` param; any other path gets the internal value `default` (`lib/tenancy/host.ts` `sitePath`). The page resolves it (`resolveLocaleParam`): `default` → the site's `defaultLocale`; an explicit prefix equal to the default → 308 to the unprefixed URL; a locale the site hasn't enabled → 404.
 5. Rewrite to `/sites/{slug}/{locale}{path}`. `robots.txt`, `sitemap.xml` and `llms.txt` → `/sites/{slug}/<file>` route handlers.
 6. Unknown host → branded 404 (platform). Suspended site → neutral "site unavailable" page, `noindex`, HTTP 503.
 7. Never rewrite `/_next/*` or static files (matcher).
@@ -39,7 +39,7 @@ Public routes per site: `/`, `/posts/[slug]`, `/classes/[slug]`, `/resources/[sl
 **Root layouts.** There are three, and moving between them does a full page load, which is fine across hosts:
 - `app/platform/layout.tsx`
 - `app/dashboard/layout.tsx`
-- `app/sites/[site]/[locale]/layout.tsx`: `site` and `locale` are **root params**, read anywhere through `next/root-params`, and they key `'use cache'` entries automatically. With Cache Components, `generateStaticParams` must return ≥ 1 value per root param, so it returns one sentinel (renders `notFound()`). Real sites render on first request and are then cached. *Verify in phase 3.*
+- `app/sites/[site]/[locale]/layout.tsx`: renders `<html lang>` and the themed `<body>`. Layout and pages read `params` (`next/root-params` can't be used in the enquiry Server Action, so nothing relies on it). With Cache Components, `generateStaticParams` must return ≥ 1 entry: it lists up to 20 published slugs with `locale: "default"`, or a `__placeholder__` that renders `notFound()` when the database is unreachable at build time. Other sites and locales render on first request and are then cached. Detail pages do the same with their slugs and export `instant = false`: the whole page is URL-specific, so a navigation waits for the server instead of showing a generic shell.
 
 *(proposed)* The segment is `[site]` (the slug) rather than `[host]`, so a site reached by subdomain and by custom domain shares one cache entry and one tag.
 
@@ -509,10 +509,10 @@ Notes:
 - `Asset` references (`portraitAssetId`, `photoAssetId`, …) are plain ids, checked in the data layer. This keeps deletes simple; foreign keys can be added if you prefer.
 - An optimistic `version` on the editable models (for concurrent editors) can be added in phase 6 if needed.
 
-## 4. Publish model *(proposed)*
+## 4. Publish model *(approved; built in phase 3)*
 
 - **Draft**: dashboard edits write live rows.
-- **Publish**: `lib/content/publish.ts` reads every row the one-pager needs, validates it into a `PublishedSite` object (Zod), writes `SiteSnapshot { version + 1 }`, points `Site.publishedSnapshotId` at it, writes an audit entry and calls `updateTag('site:' + id)`. That gives one cacheable read per page, a version history and one-click rollback.
+- **Publish**: `lib/content/publish.ts` reads every row the one-pager needs, validates it into a `SnapshotData` object (`lib/content/snapshot.ts`, `SNAPSHOT_VERSION = 1`; invalid rows are dropped, not published; gated resource links and photos without consent never enter it), writes `SiteSnapshot { version + 1 }`, points `Site.publishedSnapshotId` at it, writes an audit entry and calls `updateTag('site:' + id)`. That gives one cacheable read per page, a version history and one-click rollback.
 - **Live overlays** that don't wait for Publish:
   - **Seats and class status** from the LMS webhook: a small cached read of `Class.{seatsLeft,status}`, tag `site:{id}:seats`.
   - **Posts**: read from `Post` rows where `status ∈ {PUBLISHED, SCHEDULED}` and `publishedAt ≤ now`, tag `site:{id}:posts`. A Vercel Schedule (`/api/cron/publish-due`, every 10 min) flips due posts and revalidates their sites.
@@ -522,9 +522,9 @@ Notes:
 
 | What | How | Invalidated by |
 |---|---|---|
-| Published site data (`getPublishedSite`) | `'use cache'` + `cacheLife('max')` + `cacheTag('site:'+id)`; `locale` is a root param, so it keys automatically | Publish → `updateTag('site:'+id)`; plan/domain/status change → same |
+| Published site data (`getPublishedSite(slug)`) | `'use cache'` + `cacheLife('max')` + `cacheTag('site:'+id, 'site-slug:'+slug)`; the slug tag also covers slugs that don't exist yet | Publish → `updateTag('site:'+id)`; plan/domain/status change → same |
 | Seats overlay | `'use cache'` + `cacheLife('hours')` + `cacheTag('site:'+id+':seats')` | LMS webhook → `revalidateTag(tag, 'max')` |
-| Posts list and post pages | `'use cache'` + `cacheTag('site:'+id+':posts', 'site:'+id)` | Post save/publish → `updateTag`; cron → `revalidateTag(tag, 'max')` |
+| Posts list and post pages | `'use cache'` + `cacheLife({ stale: 300, revalidate: 600, expire: 86400 })` + `cacheTag('site:'+id+':posts', 'site:'+id)`; the 10-minute revalidate lets scheduled posts appear even before the cron exists | Post save/publish → `updateTag`; cron → `revalidateTag(tag, 'max')` |
 | OG images, sitemap, llms.txt | cached and tagged `site:{id}` | Publish |
 | Host → site map (proxy) | in-process LRU, 60 s TTL | TTL; domain/status actions clear the local entry. Upgrade path: Vercel Runtime Cache |
 | Dashboard, API routes | dynamic, never cached; `noindex` | — |
@@ -573,6 +573,15 @@ Button/ButtonLink (accent, primary, outline, ghost; tap targets ≥ 44px), Tag, 
 ### `/dev/themes`
 
 Internal gallery (noindex) showing every component in every preset, all colourways, a custom colourway, an accent that blends in, copy overrides, Sinhala and Tamil samples and all font pairs. Data comes from the fictional seed, with no DB access. It is on in `next dev`; a build serves it only when `ENABLE_DEV_PAGES=1` is set **at build time** (it is prerendered). Otherwise it is a 404, and the proxy never passes `/dev` through.
+
+## 6b. Public site (as built in phase 3)
+
+- **Route**: `app/sites/[site]/[locale]/` → `page.tsx` (one-pager), `posts/[slug]`, `classes/[slug]`, `resources/[slug]`. Every page is `SiteShell` (skip link, sticky header, `<main id="main">`, footer with the mobile action bar). `lib/content/site-context.ts` `loadSiteContext()` gathers snapshot + live seats + live posts + copy + theme + links once per request.
+- **Sections** (`components/site/sections/`, registry in `index.tsx`): hero, results counters, about, classes + timetable, results wall, testimonials, resources, posts, videos, gallery, locations, FAQ, contact. Order and on/off come from `SiteSettings.sectionOrder` / `enabledSections`; the hero is always first, and `visibleSections()` hides empty sections. Section titles and ledes are copy keys, so teachers can rewrite them (and mark words with `*asterisks*` for the theme's highlight).
+- **Client islands** (`components/site/islands/`): `ClassBrowser` (filter chips + cards/timetable switch), `VideoLite` (YouTube thumbnail; the `youtube-nocookie` iframe loads on click), `EnquiryForm` (`useActionState`). Everything else is server HTML: the language switch is a list of links, the testimonials carousel is CSS scroll-snap, FAQ is `<details>`.
+- **Enquiries**: `lib/actions/enquiry.ts`. Honeypot field (`website`) gets a fake success; zod validation; Postgres fixed-window rate limit (`RateLimit`): 5 per 10 min per visitor and site, 60 per hour per site; the visitor key is the IP hashed with `BETTER_AUTH_SECRET`. Only ACTIVE published sites accept enquiries, and a `classId` counts only if it belongs to the site.
+- **Enrol**: LMS enrol URL when `LMS_BASE_URL` (or the class's `enrollUrl`) exists, else WhatsApp with a prefilled message, else `#contact`. The LMS login link is hidden without `LMS_BASE_URL`. Gated resources show "Request on WhatsApp" until phase 7.
+- **Rich text**: `lib/rich-text/render.tsx` renders Tiptap JSON with a node/mark whitelist and safe links (http(s), mailto, tel). No HTML string is ever injected, so `@tiptap/static-renderer` and `sanitize-html` are not needed for now.
 
 ## 7. Tenant isolation
 

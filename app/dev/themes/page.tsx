@@ -279,7 +279,7 @@ function ThemeShowcase({ theme, title, overrides }: { theme: ResolvedTheme; titl
             whatsappHref="#whatsapp"
             callHref="#call"
             enrolHref="#enrol"
-            labels={{ whatsapp: t("mobileBar.whatsapp"), call: t("mobileBar.call"), enrol: t("mobileBar.enrol") }}
+            labels={{ whatsapp: t("mobileBar.whatsapp"), call: t("mobileBar.call"), enrol: t("mobileBar.enrol"), nav: t("mobileBar.label") }}
           />
         </div>
       </Section>

@@ -1,5 +1,7 @@
 /**
- * Seeds two FICTIONAL demo teachers and a demo super-admin (see prisma/seed/demo-sites.ts).
+ * Seeds two FICTIONAL demo teachers and a demo super-admin (see prisma/seed/demo-sites.ts),
+ * and publishes both sites. Public pages are cached: restart `next dev` (or wait for the cache
+ * to expire) to see a re-seed on a page you already opened.
  *
  *   npm run db:seed          (also runs after `prisma migrate reset`)
  *
@@ -11,6 +13,7 @@ import { hashPassword } from "better-auth/crypto";
 import { prisma } from "@/lib/db/client";
 import { env } from "@/lib/env";
 import { DEFAULT_SECTION_ORDER } from "@/lib/content/sections";
+import { publishSite } from "@/lib/content/publish";
 import { paragraphsToDoc } from "@/lib/rich-text/doc";
 import { DEMO_SITES, DEMO_SUPER_ADMIN, type DemoSite, type DemoUser } from "./seed/demo-sites";
 import { validateDemoSite } from "./seed/validate";
@@ -100,7 +103,10 @@ async function seedSite(site: DemoSite, passwordHash: string) {
     })),
   });
 
-  return { slug: site.slug, owner: site.owner.email, editors: site.editors.map((e) => e.email), classes: site.classes.length };
+  // Publish, so the public site has a snapshot to serve (decision D7).
+  const snapshot = await publishSite(created.id, ownerId);
+
+  return { slug: site.slug, owner: site.owner.email, editors: site.editors.map((e) => e.email), classes: site.classes.length, version: snapshot.version };
 }
 
 async function main() {
@@ -124,7 +130,7 @@ async function main() {
   console.log("\nSeeded FICTIONAL demo data:");
   console.log(`  super-admin  ${DEMO_SUPER_ADMIN.email}`);
   for (const s of summary) {
-    console.log(`  site ${s.slug.padEnd(22)} owner ${s.owner}${s.editors.length ? `, editor ${s.editors.join(", ")}` : ""} · ${s.classes} classes`);
+    console.log(`  site ${s.slug.padEnd(22)} owner ${s.owner}${s.editors.length ? `, editor ${s.editors.join(", ")}` : ""} · ${s.classes} classes · published v${s.version}`);
   }
   console.log(`  password for every demo account: ${password}`);
 }

@@ -5,7 +5,7 @@ export type ButtonVariant = "accent" | "primary" | "outline" | "ghost";
 export type ButtonSize = "md" | "sm";
 
 const base =
-  "tp-transition inline-flex items-center justify-center gap-2.5 whitespace-nowrap rounded-control border-[1.5px] font-semibold leading-none no-underline select-none disabled:opacity-50 disabled:pointer-events-none";
+  "tp-transition inline-flex max-w-full items-center justify-center gap-2.5 text-center whitespace-normal sm:whitespace-nowrap rounded-control border-[1.5px] font-semibold leading-none no-underline select-none disabled:opacity-50 disabled:pointer-events-none";
 
 const variants: Record<ButtonVariant, string> = {
   // The call to action (Enrol). Border falls back to a contrasting colour if the accent blends in.
@@ -17,8 +17,8 @@ const variants: Record<ButtonVariant, string> = {
 
 // 48px desktop / 52px mobile on the design; 44px minimum for every tap target.
 const sizes: Record<ButtonSize, string> = {
-  md: "min-h-[52px] px-5 text-body sm:min-h-12 sm:px-[22px]",
-  sm: "min-h-11 px-[18px] text-[0.9375rem]",
+  md: "min-h-[52px] px-5 py-2.5 text-body sm:min-h-12 sm:px-[22px] sm:py-0",
+  sm: "min-h-11 px-[18px] py-2 text-[0.9375rem] sm:py-0",
 };
 
 export function buttonClasses(variant: ButtonVariant = "accent", size: ButtonSize = "md", className?: string) {

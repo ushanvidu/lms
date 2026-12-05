@@ -1,0 +1,141 @@
+import { cacheLife, cacheTag } from "next/cache";
+import {
+  findLiveClassState,
+  findLivePost,
+  findLivePosts,
+  findPublishedSiteBySlug,
+  listLivePostSlugs,
+  listPublishedSiteSlugs,
+  loadAssets,
+} from "@/lib/db/site-content";
+import { isSnapshotData, type LiveClassState, type PublishedPost, type PublishedPostWithBody, type SnapshotData, type SnapshotImage } from "@/lib/content/snapshot";
+import { assetUrl } from "@/lib/storage/url";
+import { localizedSchema, type Localized } from "@/lib/validation/common";
+import type { TiptapDoc } from "@/lib/rich-text/doc";
+import { LOCALES, type Locale } from "@/lib/i18n/locales";
+
+/**
+ * Cached reads for public sites (docs/architecture.md §5). Tags:
+ *   site:{id}         the published snapshot; Publish calls updateTag(`site:${id}`)
+ *   site-slug:{slug}  lookups by slug, including misses (a new site, a renamed slug)
+ *   site:{id}:seats   live seat counts; the LMS webhook revalidates it (phase 7)
+ *   site:{id}:posts   posts; publishing a post revalidates it, and the 10-minute lifetime makes
+ *                     scheduled posts appear without anyone pressing a button
+ */
+
+export const siteTag = (siteId: string) => `site:${siteId}`;
+export const siteSlugTag = (slug: string) => `site-slug:${slug}`;
+export const seatsTag = (siteId: string) => `site:${siteId}:seats`;
+export const postsTag = (siteId: string) => `site:${siteId}:posts`;
+
+export type PublishedSite = { id: string; slug: string; data: SnapshotData };
+
+/** The published snapshot of an ACTIVE site, or null (unknown, unpublished, draft or suspended). */
+export async function getPublishedSite(slug: string): Promise<PublishedSite | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(siteSlugTag(slug));
+  const row = await findPublishedSiteBySlug(slug);
+  if (!row) return null;
+  cacheTag(siteTag(row.id));
+  // Phase 4 serves a "site unavailable" page for SUSPENDED sites; for now they are not found.
+  if (row.status !== "ACTIVE" || !row.publishedSnapshot) return null;
+  const data = row.publishedSnapshot.data;
+  if (!isSnapshotData(data)) {
+    console.error(`[sites] snapshot of ${slug} has an unknown version; republish the site`);
+    return null;
+  }
+  return { id: row.id, slug: row.slug, data };
+}
+
+export async function getLiveClassState(siteId: string): Promise<LiveClassState[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(seatsTag(siteId), siteTag(siteId));
+  return findLiveClassState(siteId);
+}
+
+const loc = (v: unknown): Localized | null => localizedSchema.safeParse(v).data ?? null;
+
+async function covers(siteId: string, ids: (string | null)[]): Promise<Map<string, SnapshotImage>> {
+  const assets = await loadAssets(siteId, ids.filter((id): id is string => Boolean(id)));
+  return new Map(
+    assets.flatMap((a) =>
+      a.width && a.height ? [[a.id, { src: assetUrl(a.key), width: a.width, height: a.height, alt: loc(a.alt), blurDataUrl: a.blurDataUrl }] as const] : [],
+    ),
+  );
+}
+
+const POSTS_LIFE = { stale: 300, revalidate: 600, expire: 86_400 } as const;
+
+export async function getLivePosts(siteId: string, take = 3): Promise<PublishedPost[]> {
+  "use cache";
+  cacheLife(POSTS_LIFE);
+  cacheTag(postsTag(siteId), siteTag(siteId));
+  const rows = await findLivePosts(siteId, new Date(), take);
+  const images = await covers(siteId, rows.map((r) => r.coverAssetId));
+  return rows.flatMap((r) => {
+    const title = loc(r.title);
+    if (!title || !r.publishedAt) return [];
+    return [{ id: r.id, slug: r.slug, kind: r.kind, title, excerpt: loc(r.excerpt), publishedAt: r.publishedAt.toISOString(), cover: (r.coverAssetId && images.get(r.coverAssetId)) || null }];
+  });
+}
+
+function bodyByLocale(body: unknown): Partial<Record<Locale, TiptapDoc>> {
+  const out: Partial<Record<Locale, TiptapDoc>> = {};
+  if (typeof body !== "object" || body === null) return out;
+  for (const l of LOCALES) {
+    const doc = (body as Record<string, unknown>)[l];
+    if (typeof doc === "object" && doc !== null && (doc as { type?: unknown }).type === "doc" && Array.isArray((doc as { content?: unknown }).content)) {
+      out[l] = doc as TiptapDoc; // node types are whitelisted at render (lib/rich-text/render.tsx)
+    }
+  }
+  return out;
+}
+
+export async function getLivePost(siteId: string, slug: string): Promise<PublishedPostWithBody | null> {
+  "use cache";
+  cacheLife(POSTS_LIFE);
+  cacheTag(postsTag(siteId), siteTag(siteId));
+  const r = await findLivePost(siteId, slug, new Date());
+  const title = loc(r?.title);
+  if (!r || !title || !r.publishedAt) return null;
+  const images = await covers(siteId, [r.coverAssetId]);
+  return {
+    id: r.id,
+    slug: r.slug,
+    kind: r.kind,
+    title,
+    excerpt: loc(r.excerpt),
+    publishedAt: r.publishedAt.toISOString(),
+    cover: (r.coverAssetId && images.get(r.coverAssetId)) || null,
+    body: bodyByLocale(r.body),
+  };
+}
+
+/**
+ * Sample params for build-time prerendering (Cache Components needs at least one). Builds without
+ * a database (CI) fall back to a placeholder that renders the 404; real sites render on their
+ * first request and are then served from cache.
+ */
+export const PLACEHOLDER_PARAM = "__placeholder__";
+
+export async function sampleSiteSlugs(): Promise<string[]> {
+  try {
+    const slugs = await listPublishedSiteSlugs(20);
+    return slugs.length ? slugs : [PLACEHOLDER_PARAM];
+  } catch (error) {
+    console.warn("[sites] no database at build time; prerendering a placeholder only", error instanceof Error ? error.message : error);
+    return [PLACEHOLDER_PARAM];
+  }
+}
+
+export async function samplePostSlugs(siteId: string | undefined): Promise<string[]> {
+  if (!siteId) return [PLACEHOLDER_PARAM];
+  try {
+    const slugs = await listLivePostSlugs(siteId, new Date(), 10);
+    return slugs.length ? slugs : [PLACEHOLDER_PARAM];
+  } catch {
+    return [PLACEHOLDER_PARAM];
+  }
+}

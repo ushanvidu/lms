@@ -15,13 +15,13 @@ export function MobileActionBar({
   whatsappHref?: string;
   callHref?: string;
   enrolHref: string;
-  labels: { whatsapp: string; call: string; enrol: string };
+  labels: { whatsapp: string; call: string; enrol: string; nav: string };
   fixed?: boolean;
 }) {
   const item = "tp-transition flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[0.8125rem] font-semibold no-underline";
   return (
     <nav
-      aria-label="Quick actions"
+      aria-label={labels.nav}
       className={cn(
         "tp-border flex border-x-0 border-b-0 border-line bg-surface pb-[env(safe-area-inset-bottom)]",
         fixed && "fixed inset-x-0 bottom-0 z-40 sm:hidden",

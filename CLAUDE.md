@@ -48,6 +48,11 @@ Full architecture, Prisma schema, token format and caching strategy: [`docs/arch
 | D18 | **Copy overrides**: every built-in site string is a key in `lib/i18n/copy.ts`; `SiteSettings.copyOverrides` lets teachers rewrite any of them per language, in any script. Known keys only, ≤ 200 chars, no new placeholders. | proposed (phase 2) |
 | D19 | Demo site `kavindu-maths` is **English only** (user request); `dilani-scholarship` stays Sinhala only. | decided (phase 2) |
 | D20 | Built-in Sinhala strings follow the design boards; Tamil strings are drafts. **Both need native-speaker review before launch.** | open |
+| D21 | Locale URLs: the proxy maps `/{en,si,ta}/…` to that `[locale]` and everything else to `default`; the page resolves `default` to the site's `defaultLocale`, 308s an explicit default prefix and 404s locales the site hasn't enabled. | proposed (phase 3) |
+| D22 | Teachers mark highlighted words with `*asterisks*` in headlines and section titles. Section titles and ledes are copy keys (D18), so they can be rewritten per site. | proposed (phase 3) |
+| D23 | Results counters render the real numbers and are **not animated** in phase 3 (no client JS for them). | proposed (phase 3) |
+| D24 | Enrol falls back LMS → WhatsApp → `#contact`; the LMS login link is hidden without `LMS_BASE_URL`; gated resources are requested on WhatsApp until phase 7. | proposed (phase 3) |
+| D25 | Public-page JS budget: the islands add ~9 KB gz, but the React 19 + Next 16 App Router runtime alone is ~133 KB gz (gzip -9), so "< 100 KB" can't be met as written. Phase 5 decides: budget our own JS, or measure brotli/transfer size. | open |
 
 ## Conventions
 - **Server-first**: Server Components by default. Client JS on public sites only for class filters, carousel, language menu and forms. Public-page JS budget is < 100 KB gzipped.
@@ -81,13 +86,24 @@ Full architecture, Prisma schema, token format and caching strategy: [`docs/arch
 - `lib/i18n/copy.ts` (`COPY`, `createCopy`) · `lib/validation/copy.ts` · `lib/format.ts` (times "8.00 am", "පෙ.ව. 8.00", fees "LKR 3,500" / "රු. 3,500") · `lib/content/class-view.ts`
 - `/dev/themes` (`app/dev/*`, its own root layout): on in `next dev`; in a build only with `ENABLE_DEV_PAGES=1` set at build time.
 
+## Layout (phase 3: public site)
+- `proxy.ts` → `sitePath()` in `lib/tenancy/host.ts` → `app/sites/[site]/[locale]/{page,layout}.tsx` + `posts|classes|resources/[slug]/page.tsx` (detail pages export `instant = false`).
+- Data: `lib/content/snapshot.ts` (types) · `publish.ts` (`buildSnapshotData`, pure; `publishSite`) · `queries.ts` (cached reads + tags) · `site-context.ts` (`loadSiteContext`, `visibleSections`, `resolveLocaleParam`) · `timetable.ts` · `links.ts` · `lib/db/site-content.ts` (raw queries).
+- UI: `components/site/chrome/*` (shell, header, footer, detail layout) · `components/site/sections/*` (registry `index.tsx`) · `components/site/islands/*` (the only client JS) · `components/site/highlighted-text.tsx`.
+- Enquiries: `lib/actions/enquiry.ts` · `lib/validation/lead.ts` (zod) + `lead-form.ts` (zod-free, used by the island) · `lib/db/{leads,rate-limit}.ts`.
+- `lib/rich-text/render.tsx` · `lib/storage/url.ts` · `lib/lms/links.ts` · `lib/plans.ts`.
+- The seed publishes both demo sites. Public pages are cached: restart `next dev` after a re-seed.
+- `next start` must run on the port in `PLATFORM_DOMAIN` (3000), or every site host 404s.
+
 ## Known follow-ups
 - A signed-out visit to the dashboard redirects after the static shell streams (HTTP 200 + client redirect). Phase 6 adds an optimistic cookie check in `proxy.ts` for a real 307.
 - Phase-1 sign-in/up forms are plain; phase 6 rebuilds the dashboard with shadcn/ui + React Hook Form.
-- Language switch on small screens becomes a compact menu (client island) in phase 3. The class filter chips are server-rendered and get their island in phase 3.
-- The public site sets `themeRootProps` on `<body>` and the `<html lang>` per locale (phase 3).
+- Suspended or unpublished sites return 404 until phase 4 adds the "site unavailable" page; custom domains and the `/s/{slug}` fallback are phase 4.
+- No demo site has videos or gallery images yet, so those sections were only checked by typecheck and unit tests.
+- SEO metadata is minimal (title/description); JSON-LD, OG images, sitemap and budgets are phase 5.
 
 ## Phase log
 - **Phase 0 (2026-12-05)**: architecture proposed in `docs/architecture.md`; decisions D1–D5 taken, D6–D9 awaiting approval. No app code yet.
 - **Phase 1 (2026-12-05)**: scaffold. Prisma schema + 2 migrations, Docker Postgres, zod env, Better Auth (email/password, Google-ready, admin plugin), host proxy for platform/app hosts, sign-in/up + dashboard site list, branded 404, idempotent seed (2 fictional teachers: 6 + 4 classes, plus a super-admin), 58 unit tests. Deps added: prisma, @prisma/client, @prisma/adapter-pg, pg, better-auth, zod, tsx, vitest, @types/pg; @types/node bumped to ^24.
 - **Phase 2 (2026-12-05)**: design system. 4 presets × 3 colourways from the Claude Design tokens, custom colourways, AA-guaranteed accent overrides, 4 font pairs with Sinhala/Tamil faces via next/font, `app/site.css` token utilities, Sinhala/Tamil metrics, 14 site components, per-site copy overrides (`copyOverrides` migration), `/dev/themes` gallery. `kavindu-maths` demo made English only; Ruhuna campus in the seed. 106 unit tests. No new dependencies.
+- **Phase 3 (2026-12-05)**: public one-page site. Snapshot publish (`SiteSnapshot`) with live seats/posts overlays and cache tags, 13 server-rendered sections in configurable order, sticky header + mobile action bar, 3 client islands (class filters/timetable, YouTube lite, enquiry form with honeypot + Postgres rate limit), post/class/resource detail pages, locale URL scheme (D21), seed publishes both demo sites with design-board section titles for kavindu-maths. 131 unit tests. No new dependencies.

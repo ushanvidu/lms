@@ -48,3 +48,16 @@ export function classifyHost(rawHost: string | null | undefined, platformDomain:
   if (labels.length >= 2 && labels.every((l) => LABEL.test(l))) return { kind: "custom", domain };
   return { kind: "invalid" };
 }
+
+/**
+ * Internal path for a teacher-site request: /sites/{slug}/{locale}/rest. A leading en/si/ta
+ * segment is the locale; anything else is the site's default locale ("default"), which the page
+ * resolves (lib/content/site-context.ts). Pure, unit-tested.
+ */
+export function sitePath(slug: string, pathname: string): string {
+  const [, first = "", ...rest] = pathname.split("/");
+  const isLocale = first === "en" || first === "si" || first === "ta";
+  const locale = isLocale ? first : "default";
+  const tail = (isLocale ? rest : [first, ...rest]).filter((part, i, all) => part !== "" || i < all.length - 1).join("/");
+  return `/sites/${slug}/${locale}${tail ? `/${tail}` : ""}`;
+}

@@ -1,13 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { classifyHost } from "@/lib/tenancy/host";
+import { classifyHost, sitePath } from "@/lib/tenancy/host";
 import { devPagesEnabled, env, platformOrigins } from "@/lib/env";
 
 /**
  * Host-based routing (docs/architecture.md §1).
  *
- * Phase 1 routes the platform and dashboard hosts. Teacher sites are rewritten to
- * /sites/{slug}/... which renders in phase 3; custom-domain lookup, canonical redirects and
- * suspended sites arrive in phase 4.
+ * Platform and dashboard hosts are rewritten to their route groups; teacher sites to
+ * /sites/{slug}/{locale}/... (lib/tenancy/host.ts sitePath). Custom-domain lookup, canonical
+ * redirects, preview-deployment paths and suspended sites arrive in phase 4.
  */
 export function proxy(request: NextRequest) {
   const e = env();
@@ -28,7 +28,7 @@ export function proxy(request: NextRequest) {
     case "www":
       return NextResponse.redirect(new URL(`${url.pathname}${url.search}`, platformOrigins(PLATFORM_DOMAIN).marketing), 308);
     case "subdomain":
-      url.pathname = `/sites/${host.slug}${path}`;
+      url.pathname = sitePath(host.slug, url.pathname);
       return NextResponse.rewrite(url);
     case "custom": // phase 4: resolve verified custom domains
     case "invalid":

@@ -38,3 +38,24 @@ export function seatsLabel(seatsLeft: number | null | undefined, t: Translate, f
   if (seatsLeft <= 0) return t("class.full");
   return seatsLeft <= fewAt ? t("class.fewSeatsLeft", { count: seatsLeft }) : t("class.seatsLeft", { count: seatsLeft });
 }
+
+const INTL_LOCALE: Record<string, string> = { en: "en-GB", si: "si-LK", ta: "ta-LK" };
+
+/** "1 Dec 2026" / "2026 දෙසැ 1" / "1 டிச. 2026", in Sri Lanka time. */
+export function formatDate(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(INTL_LOCALE[locale] ?? "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Colombo" }).format(new Date(iso));
+}
+
+/** Ranks: "1st", "2nd", "23rd" in English; Sinhala and Tamil show the plain number. */
+export function formatRank(rank: number, locale: string): { number: string; suffix: string } {
+  if (locale !== "en") return { number: String(rank), suffix: "" };
+  const rule = new Intl.PluralRules("en-GB", { type: "ordinal" }).select(rank);
+  const suffix = { one: "st", two: "nd", few: "rd", other: "th", zero: "th", many: "th" }[rule];
+  return { number: String(rank), suffix };
+}
+
+/** "3.2 MB", "860 KB" */
+export function formatBytes(bytes: number): string {
+  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1000))} KB`;
+}

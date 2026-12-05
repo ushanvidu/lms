@@ -105,6 +105,12 @@
     --tp-tracking-factor: 0;
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    html:has(> .tp-root) {
+      scroll-behavior: smooth;
+    }
+  }
+
   .tp-root :focus-visible {
     outline: 3px solid var(--tp-color-ring);
     outline-offset: 3px;
@@ -225,6 +231,35 @@
     background-image:
       radial-gradient(circle at 18% 12%, color-mix(in oklab, var(--tp-color-text) 4%, transparent), transparent 40%),
       radial-gradient(circle at 82% 70%, color-mix(in oklab, var(--tp-color-text) 3%, transparent), transparent 45%);
+  }
+
+  /* Post bodies (lib/rich-text/render.tsx) */
+  .tp-prose {
+    font-size: var(--text-lead);
+    line-height: var(--tp-leading-body);
+  }
+  .tp-prose > * + * {
+    margin-top: 1em;
+  }
+  .tp-prose h2,
+  .tp-prose h3 {
+    font-family: var(--tp-font-heading);
+    font-weight: var(--tp-heading-weight);
+    line-height: var(--tp-leading-heading);
+    margin-top: 1.6em;
+  }
+  .tp-prose h2 {
+    font-size: var(--text-h3);
+  }
+  .tp-prose ul,
+  .tp-prose ol {
+    padding-inline-start: 1.4em;
+  }
+  .tp-prose blockquote {
+    margin-inline: 0;
+    padding-inline-start: 1em;
+    border-inline-start: 3px solid var(--tp-color-accent);
+    color: var(--tp-color-muted);
   }
 }
 

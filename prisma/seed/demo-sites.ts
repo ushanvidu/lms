@@ -20,6 +20,7 @@ import type {
   Syllabus,
   ThemePreset,
 } from "@/lib/generated/prisma/enums";
+import type { CopyOverrides } from "@/lib/i18n/copy";
 import type { Localized, ScheduleSlot } from "@/lib/validation/common";
 
 export type DemoUser = { email: string; name: string; phone?: string; role?: "user" | "admin" };
@@ -42,6 +43,8 @@ export type DemoSite = {
     district: string;
     subjects: Localized[];
     levels: string[];
+    /** Rewritten built-in copy (lib/i18n/copy.ts); *words* get the theme highlight. */
+    copyOverrides?: CopyOverrides;
   };
   profile: {
     name: Localized;
@@ -122,11 +125,21 @@ const kavindu: DemoSite = {
     district: "Colombo",
     subjects: [{ en: "Combined Mathematics" }],
     levels: ["AL"],
+    // Section titles from the Claude Design boards, entered the way a teacher would.
+    copyOverrides: {
+      "about.title": { en: "An engineer who teaches maths the way it is *used*." },
+      "classes.lede": { en: "Six classes this year, in two halls and online. Seats are limited in every hall." },
+      "results.title": { en: "31 island rankers. *1,400+* A passes." },
+      "results.lede": { en: "Every result on this wall is checked by Kavindu against the official results sheet before it is published." },
+      "resources.title": { en: "Past papers, notes and worksheets." },
+      "contact.title": { en: "Ready to join the *2027 A/L* batch?" },
+      "contact.lede": { en: "Message on WhatsApp for class times, fees and the date of your free first class." },
+    },
   },
   profile: {
     name: { en: "Kavindu Jayasinghe" },
     headline: {
-      en: "A/L Combined Mathematics, mastered step by step.",
+      en: "A/L Combined Mathematics, mastered *step by step.*",
     },
     bio: {
       en: "Kavindu graduated from the Faculty of Engineering, University of Ruhuna, and has taught A/L Combined Mathematics for 12 years. More than 9,000 students have learned with him in Nugegoda, Gampaha and online across the island.",
@@ -393,7 +406,7 @@ const dilani: DemoSite = {
   },
   profile: {
     name: { si: "දිලානි සේනානායක" },
-    headline: { si: "5 ශ්‍රේණිය ශිෂ්‍යත්වයට විශ්වාසයෙන් සූදානම් වෙමු." },
+    headline: { si: "5 ශ්‍රේණිය ශිෂ්‍යත්වයට *විශ්වාසයෙන්* සූදානම් වෙමු." },
     bio: {
       si: "දිලානි ගුරුතුමිය වසර 15ක් තිස්සේ මහනුවර දිස්ත්‍රික්කයේ 5 ශ්‍රේණියේ ශිෂ්‍යත්ව පන්ති පවත්වයි. සෑම දරුවෙකුටම තේරෙන සරල ක්‍රම, සතිපතා ආකෘති ප්‍රශ්න පත්‍ර සහ දෙමාපියන්ට මාසික ප්‍රගති වාර්තා ඇගේ පන්තිවල විශේෂත්වයයි.",
     },

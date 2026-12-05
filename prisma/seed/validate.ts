@@ -11,6 +11,7 @@ import {
   socialLinksSchema,
   statsSchema,
 } from "@/lib/validation/common";
+import { copyOverridesSchema } from "@/lib/validation/copy";
 import type { DemoSite } from "./demo-sites";
 
 /**
@@ -29,6 +30,7 @@ export function validateDemoSite(site: DemoSite): void {
   socialLinksSchema.parse(site.settings.socialLinks);
   required.parse(site.settings.town);
   localizedListSchema.parse(site.settings.subjects);
+  if (site.settings.copyOverrides) copyOverridesSchema.parse(site.settings.copyOverrides);
   if (!site.settings.enabledLocales.includes(site.settings.defaultLocale)) {
     throw new Error(`${site.slug}: defaultLocale must be one of enabledLocales`);
   }

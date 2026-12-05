@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/components/site/cn";
+import { HighlightedText } from "@/components/site/highlighted-text";
 
 export type SectionTone = "default" | "alt" | "inverse";
 
@@ -36,7 +37,7 @@ export function SectionHeader({ id, eyebrow, title, lede, className }: { id?: st
     <header className={cn("max-w-[680px]", className)}>
       {eyebrow ? <p className="tp-eyebrow mb-3 sm:mb-4">{eyebrow}</p> : null}
       <h2 id={id} className="tp-heading m-0 text-h2">
-        {title}
+        {typeof title === "string" ? <HighlightedText text={title} /> : title}
       </h2>
       {lede ? <p className="mt-3.5 max-w-[600px] text-lead text-muted text-pretty sm:mt-[18px]">{lede}</p> : null}
     </header>

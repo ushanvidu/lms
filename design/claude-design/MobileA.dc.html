@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kavindu Jayasinghe · Mobile, part 1</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FBF7EE}
+*{box-sizing:border-box}
+a{color:#13203B}
+.serif{font-family:Newsreader,'Noto Serif Sinhala','Noto Serif Tamil',Georgia,serif}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.row{display:flex;align-items:center;gap:8px}
+.px{padding-left:20px;padding-right:20px}
+.sec{padding-top:56px;padding-bottom:56px}
+.eyebrow{margin:0 0 12px;font-size:12px;line-height:1.2;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#4B566B}
+.h2{margin:0;font-family:Newsreader,'Noto Serif Sinhala','Noto Serif Tamil',Georgia,serif;font-weight:500;font-size:36px;line-height:1.08;letter-spacing:-.015em;text-wrap:balance}
+.lede{margin:14px 0 0;font-size:17px;line-height:1.6;color:#4B566B;text-wrap:pretty}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 20px;border-radius:999px;border:1.5px solid transparent;font-family:inherit;font-size:16px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap}
+.btn-gold{background:#D4AF55;color:#13203B}
+.btn-line{background:transparent;color:#13203B;border-color:rgba(19,32,59,.32)}
+.card{background:#FFFDF8;border:1px solid rgba(19,32,59,.12);border-radius:18px}
+.tag{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:999px;border:1px solid rgba(19,32,59,.25);font-size:12px;font-weight:600;white-space:nowrap}
+.tag-solid{background:#13203B;border-color:#13203B;color:#FBF7EE}
+.chip{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(19,32,59,.25);background:transparent;color:#13203B;font-family:inherit;font-size:15px;font-weight:500;white-space:nowrap}
+.chip[aria-pressed="true"]{background:#13203B;border-color:#13203B;color:#FBF7EE}
+.yr{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(246,241,228,.3);background:transparent;color:#F6F1E4;font-family:inherit;font-size:15px;font-weight:500}
+.yr[aria-pressed="true"]{background:#F6F1E4;border-color:#F6F1E4;color:#0F1B33}
+.ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;background:repeating-linear-gradient(135deg,rgba(19,32,59,.05) 0 8px,transparent 8px 16px) #ECE4D3;border:1.5px dashed rgba(19,32,59,.3);color:#4B566B;font-size:12px;font-weight:500}
+.ph-d{display:flex;align-items:center;justify-content:center;text-align:center;background:repeating-linear-gradient(135deg,rgba(246,241,228,.06) 0 8px,transparent 8px 16px);border:1.5px dashed rgba(246,241,228,.35);color:#B9C2D3;font-size:11px;font-weight:500}
+.scroller{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 20px;padding:0 20px;scrollbar-width:none}
+.scroller>*{scroll-snap-align:start;flex:none}
+.rb{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;border:1px solid rgba(19,32,59,.25);background:transparent;color:#13203B}
+.num{font-variant-numeric:tabular-nums lining-nums}
+:focus-visible{outline:3px solid #13203B;outline-offset:3px}
+.dark :focus-visible{outline-color:#D4AF55}
+</style>
+</helmet>
+<div style="width: 390px; font-family: Inter, 'Noto Sans Sinhala', 'Noto Sans Tamil', system-ui, sans-serif; color: #13203B; background: #FBF7EE; font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased">
+
+<section id="about" class="sec px" style="background: #F3EDE0">
+<p class="eyebrow">About the teacher</p>
+<h2 class="h2">An engineer who teaches maths the way it is used.</h2>
+<div class="ph" style="margin-top: 24px; aspect-ratio: 4 / 3; border-radius: 18px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 32px; height: 32px; stroke-width: 1.25"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg><span style="font-size: 14px; font-weight: 600; color: #13203B">Teacher portrait</span><span>Crops to 4:3 on phones</span></div>
+<p class="lede">Kavindu graduated in Engineering from the University of Moratuwa and has taught A/L Combined Mathematics for 12 years, in Nugegoda, Gampaha and online.</p>
+<ul style="list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 15px; font-weight: 500">
+<li class="row"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><path d="M22 10 12 5 2 10l10 5 10-5Z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>BSc Eng (Hons), University of Moratuwa</li>
+<li class="row"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><path d="m9 12 2 2 4-4"></path><circle cx="12" cy="12" r="10"></circle></svg>Sinhala &amp; English medium</li>
+</ul>
+<a href="#video" aria-label="Play the 60-second introduction video" class="ph" style="position: relative; margin-top: 28px; aspect-ratio: 16 / 9; border-radius: 18px; text-decoration: none">
+<span style="display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%; background: #13203B; color: #FBF7EE"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 20px; height: 20px; fill: currentColor; margin-left: 3px"><path d="M6 3.5v17l14-8.5z"></path></svg></span>
+<span style="font-size: 14px; font-weight: 600; color: #13203B">Meet Kavindu</span>
+<span class="num" style="position: absolute; right: 12px; bottom: 12px; padding: 3px 9px; border-radius: 999px; background: #13203B; color: #FBF7EE; font-size: 12px; font-weight: 600">1:00</span>
+</a>
+<ol style="list-style: none; margin: 36px 0 0; padding: 0; display: flex; flex-direction: column; gap: 24px">
+<li style="padding-top: 18px; border-top: 1px solid rgba(19,32,59,.2)"><p class="serif" style="margin: 0; font-size: 22px; font-weight: 500"><span class="num" style="font-size: 14px; color: #4B566B; margin-right: 10px">01</span>Concept first</p><p style="margin: 6px 0 0; font-size: 15px; line-height: 1.6; color: #4B566B">Every topic starts with why a method works.</p></li>
+<li style="padding-top: 18px; border-top: 1px solid rgba(19,32,59,.2)"><p class="serif" style="margin: 0; font-size: 22px; font-weight: 500"><span class="num" style="font-size: 14px; color: #4B566B; margin-right: 10px">02</span>Exam-pattern practice</p><p style="margin: 6px 0 0; font-size: 15px; line-height: 1.6; color: #4B566B">Weekly timed papers set to the A/L structure.</p></li>
+<li style="padding-top: 18px; border-top: 1px solid rgba(19,32,59,.2)"><p class="serif" style="margin: 0; font-size: 22px; font-weight: 500"><span class="num" style="font-size: 14px; color: #4B566B; margin-right: 10px">03</span>Feedback you can see</p><p style="margin: 6px 0 0; font-size: 15px; line-height: 1.6; color: #4B566B">Marked scripts and monthly reports in the LMS.</p></li>
+</ol>
+</section>
+
+<section id="classes" class="sec">
+<div class="px">
+<p class="eyebrow">Classes &amp; timetable</p>
+<h2 class="h2">Find the right class.</h2>
+<div role="group" aria-label="View" style="margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: #EFE8DA">
+<button class="chip" type="button" aria-pressed="true" style="border: 0; justify-content: center">Cards</button>
+<button class="chip" type="button" aria-pressed="false" style="border: 0; justify-content: center">Timetable</button>
+</div>
+</div>
+<div class="scroller" role="group" aria-label="Filter classes" style="margin-top: 16px; align-items: center; gap: 8px">
+<button class="chip" type="button" aria-pressed="true">All batches</button>
+<button class="chip" type="button" aria-pressed="false">2027 A/L</button>
+<button class="chip" type="button" aria-pressed="false">2026 A/L</button>
+<span aria-hidden="true" style="flex: none; width: 1px; height: 24px; background: rgba(19,32,59,.2)"></span>
+<button class="chip" type="button" aria-pressed="false">Theory</button>
+<button class="chip" type="button" aria-pressed="false">Revision</button>
+<button class="chip" type="button" aria-pressed="false">Paper</button>
+<span aria-hidden="true" style="flex: none; width: 1px; height: 24px; background: rgba(19,32,59,.2)"></span>
+<button class="chip" type="button" aria-pressed="false">Physical</button>
+<button class="chip" type="button" aria-pressed="false">Online</button>
+</div>
+<div class="px">
+<p style="margin: 12px 0 0; font-size: 14px; color: #4B566B">Showing 3 of 6 classes</p>
+<div style="margin-top: 16px; display: flex; flex-direction: column; gap: 14px">
+
+<article class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div class="row" style="flex-wrap: wrap"><span class="tag tag-solid">2027 A/L</span><span class="tag">Theory</span><span class="row" style="margin-left: auto; gap: 5px; font-size: 13px; font-weight: 500; color: #4B566B"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"></path></svg>Physical</span></div>
+<div><h3 class="serif" style="margin: 0; font-size: 24px; font-weight: 500; line-height: 1.15">Combined Mathematics</h3><p style="margin: 4px 0 0; font-size: 15px; color: #4B566B">Local syllabus · Sinhala medium</p></div>
+<ul style="list-style: none; margin: 0; padding: 14px 0 0; border-top: 1px solid rgba(19,32,59,.1); display: flex; flex-direction: column; gap: 8px; font-size: 15px">
+<li class="row"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 17px; height: 17px; color: #4B566B"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg>Nugegoda hall</li>
+<li class="row"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 17px; height: 17px; color: #4B566B"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>Saturdays · 8.00 am – 12.00 pm</li>
+</ul>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><p style="margin: 0"><span class="serif num" style="font-size: 26px; font-weight: 500">LKR 3,500</span><span style="font-size: 14px; color: #4B566B"> / month</span></p><p style="margin: 0; font-size: 14px; color: #4B566B">24 seats left</p></div>
+<a class="btn btn-gold" href="#lms">Enrol in this class</a>
+</article>
+
+<article class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div class="row" style="flex-wrap: wrap"><span class="tag tag-solid">2027 A/L</span><span class="tag">Theory</span><span class="row" style="margin-left: auto; gap: 5px; font-size: 13px; font-weight: 500; color: #4B566B"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px"><rect width="20" height="14" x="2" y="3" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>Online</span></div>
+<div><h3 class="serif" style="margin: 0; font-size: 24px; font-weight: 500; line-height: 1.15">Combined Mathematics</h3><p style="margin: 4px 0 0; font-size: 15px; color: #4B566B">Local syllabus · English medium</p></div>
+<ul style="list-style: none; margin: 0; padding: 14px 0 0; border-top: 1px solid rgba(19,32,59,.1); display: flex; flex-direction: column; gap: 8px; font-size: 15px">
+<li class="row"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 17px; height: 17px; color: #4B566B"><rect width="20" height="14" x="2" y="3" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>Live on Zoom · recordings in LMS</li>
+<li class="row"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 17px; height: 17px; color: #4B566B"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>Wednesdays · 6.30 – 9.30 pm</li>
+</ul>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><p style="margin: 0"><span class="serif num" style="font-size: 26px; font-weight: 500">LKR 3,000</span><span style="font-size: 14px; color: #4B566B"> / month</span></p><p style="margin: 0; font-size: 14px; color: #4B566B">48 seats left</p></div>
+<a class="btn btn-gold" href="#lms">Enrol in this class</a>
+</article>
+
+<article class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div class="row" style="flex-wrap: wrap"><span class="tag tag-solid">2026 A/L</span><span class="tag">Revision</span><span class="row" style="margin-left: auto; gap: 5px; font-size: 13px; font-weight: 500; color: #4B566B"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"></path></svg>Physical</span></div>
+<div><h3 class="serif" style="margin: 0; font-size: 24px; font-weight: 500; line-height: 1.15">Combined Mathematics</h3><p style="margin: 4px 0 0; font-size: 15px; color: #4B566B">Local syllabus · Sinhala medium</p></div>
+<ul style="list-style: none; margin: 0; padding: 14px 0 0; border-top: 1px solid rgba(19,32,59,.1); display: flex; flex-direction: column; gap: 8px; font-size: 15px">
+<li class="row"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 17px; height: 17px; color: #4B566B"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg>Nugegoda hall</li>
+<li class="row"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 17px; height: 17px; color: #4B566B"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>Saturdays · 1.30 – 5.30 pm</li>
+</ul>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><p style="margin: 0"><span class="serif num" style="font-size: 26px; font-weight: 500">LKR 4,000</span><span style="font-size: 14px; color: #4B566B"> / month</span></p><p style="margin: 0; font-size: 14px; font-weight: 600">Only 6 seats left</p></div>
+<a class="btn btn-gold" href="#lms">Enrol in this class</a>
+</article>
+
+</div>
+<a class="btn btn-line" href="#classes-all" style="margin-top: 16px">Show all 6 classes</a>
+</div>
+</section>
+
+<section id="results" class="sec dark" style="position: relative; overflow: hidden; background: #0F1B33; color: #F6F1E4">
+<div aria-hidden="true" style="position: absolute; inset: 0; background-image: linear-gradient(rgba(246,241,228,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(246,241,228,.05) 1px, transparent 1px); background-size: 40px 40px; -webkit-mask-image: radial-gradient(ellipse 100% 50% at 50% 0%, #000 20%, transparent 80%); mask-image: radial-gradient(ellipse 100% 50% at 50% 0%, #000 20%, transparent 80%)"></div>
+<div class="px" style="position: relative">
+<p class="eyebrow" style="color: #B9C2D3">Results wall</p>
+<h2 class="h2" style="font-size: 42px">31 island rankers. 1,400+ A passes.</h2>
+<p class="lede" style="color: #B9C2D3">Every result is checked by Kavindu against the official results sheet.</p>
+</div>
+<div class="scroller" role="group" aria-label="Exam year" style="position: relative; margin-top: 22px; gap: 8px">
+<button class="yr" type="button" aria-pressed="true">2025</button>
+<button class="yr" type="button" aria-pressed="false">2024</button>
+<button class="yr" type="button" aria-pressed="false">2023</button>
+<button class="yr" type="button" aria-pressed="false">All years</button>
+</div>
+<div class="scroller" aria-label="Top ranks, 2025" style="position: relative; margin-top: 20px">
+<article style="width: 300px; padding: 22px; border-radius: 18px; background: rgba(246,241,228,.06); border: 1px solid rgba(246,241,228,.16); display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between"><div><p style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #B9C2D3">Island rank</p><p class="serif num" style="margin: 4px 0 0; font-size: 96px; line-height: .86; letter-spacing: -.05em">1<span style="font-size: 28px; letter-spacing: 0; vertical-align: top; margin-left: 4px; line-height: 1.6">st</span></p></div><span class="ph-d" style="width: 60px; height: 60px; border-radius: 50%">Photo</span></div>
+<div><p class="serif" style="margin: 0; font-size: 22px; font-weight: 500">Sanduni Perera</p><p style="margin: 2px 0 0; font-size: 14px; color: #B9C2D3">Visakha Vidyalaya, Colombo</p></div>
+<div class="num" style="display: flex; justify-content: space-between; padding-top: 14px; border-top: 1px solid rgba(246,241,228,.14); font-size: 14px"><span><span style="display: block; color: #B9C2D3; font-size: 12px">Z-score</span><b style="font-size: 17px">3.2147</b></span><span><span style="display: block; color: #B9C2D3; font-size: 12px">District</span><b style="font-size: 17px">1st Colombo</b></span><span><span style="display: block; color: #B9C2D3; font-size: 12px">Grade</span><b style="font-size: 17px">A</b></span></div>
+<p class="row" style="margin: 0; gap: 6px; font-size: 13px; color: #B9C2D3"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; color: #F6F1E4"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg>Verified by teacher</p>
+</article>
+<article style="width: 300px; padding: 22px; border-radius: 18px; background: rgba(246,241,228,.06); border: 1px solid rgba(246,241,228,.16); display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between"><div><p style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #B9C2D3">Island rank</p><p class="serif num" style="margin: 4px 0 0; font-size: 96px; line-height: .86; letter-spacing: -.05em">4<span style="font-size: 28px; letter-spacing: 0; vertical-align: top; margin-left: 4px; line-height: 1.6">th</span></p></div><span class="ph-d" style="width: 60px; height: 60px; border-radius: 50%">Photo</span></div>
+<div><p class="serif" style="margin: 0; font-size: 22px; font-weight: 500">Kaveesha Wijeratne</p><p style="margin: 2px 0 0; font-size: 14px; color: #B9C2D3">Ananda College, Colombo</p></div>
+<div class="num" style="display: flex; justify-content: space-between; padding-top: 14px; border-top: 1px solid rgba(246,241,228,.14); font-size: 14px"><span><span style="display: block; color: #B9C2D3; font-size: 12px">Z-score</span><b style="font-size: 17px">3.0912</b></span><span><span style="display: block; color: #B9C2D3; font-size: 12px">District</span><b style="font-size: 17px">3rd Colombo</b></span><span><span style="display: block; color: #B9C2D3; font-size: 12px">Grade</span><b style="font-size: 17px">A</b></span></div>
+<p class="row" style="margin: 0; gap: 6px; font-size: 13px; color: #B9C2D3"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; color: #F6F1E4"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg>Verified by teacher</p>
+</article>
+</div>
+<div class="px" style="position: relative">
+<ul aria-label="More 2025 ranks" style="list-style: none; margin: 28px 0 0; padding: 0">
+<li class="num" style="display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid rgba(246,241,228,.14)"><span class="serif" style="flex: none; width: 44px; font-size: 30px; line-height: 1">9</span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">Tharindu Bandara</span><span style="display: block; font-size: 13px; color: #B9C2D3">Bandaranayake College · 1st Gampaha</span></span><span style="flex: none; font-size: 15px; font-weight: 600">2.9876</span></li>
+<li class="num" style="display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid rgba(246,241,228,.14)"><span class="serif" style="flex: none; width: 44px; font-size: 30px; line-height: 1">14</span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">Nethmi Rajapaksha</span><span style="display: block; font-size: 13px; color: #B9C2D3">Musaeus College · 7th Colombo</span></span><span style="flex: none; font-size: 15px; font-weight: 600">2.9421</span></li>
+<li class="num" style="display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid rgba(246,241,228,.14); border-bottom: 1px solid rgba(246,241,228,.14)"><span class="serif" style="flex: none; width: 44px; font-size: 30px; line-height: 1">22</span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">Gamage Don Sachintha Kavishan Wickramasinghe</span><span style="display: block; font-size: 13px; color: #B9C2D3">Bandaranayake College · 4th Gampaha</span></span><span style="flex: none; font-size: 15px; font-weight: 600">2.9015</span></li>
+</ul>
+<a href="#all-results" style="margin-top: 20px; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border-radius: 999px; border: 1.5px solid rgba(246,241,228,.4); color: #F6F1E4; font-weight: 600; text-decoration: none">See all 31 island rankers<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></a>
+</div>
+</section>
+
+<section id="testimonials" class="sec">
+<div class="px"><p class="eyebrow">Testimonials</p><h2 class="h2">In their own words.</h2></div>
+<div class="scroller" aria-label="Testimonials" style="margin-top: 24px">
+<figure class="card" style="margin: 0; width: 310px; padding: 22px; display: flex; flex-direction: column; gap: 16px">
+<blockquote class="serif" style="margin: 0; font-size: 19px; line-height: 1.45">“Kavindu sir breaks every problem into steps you can repeat in the exam hall. Mechanics finally stopped scaring me.”</blockquote>
+<a href="#video-kaveesha" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; font-weight: 600; text-decoration: none"><span style="display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #13203B; color: #FBF7EE"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 12px; height: 12px; fill: currentColor; margin-left: 2px"><path d="M6 3.5v17l14-8.5z"></path></svg></span>Watch · 0:45</a>
+<figcaption style="margin-top: auto; padding-top: 16px; border-top: 1px solid rgba(19,32,59,.1); display: flex; align-items: center; gap: 12px"><span class="ph" style="flex: none; width: 44px; height: 44px; border-radius: 50%; font-size: 10px">Photo</span><span><span style="display: block; font-weight: 600">Kaveesha Wijeratne</span><span style="display: block; font-size: 13px; color: #4B566B">2025 A/L · A, island 4th</span></span></figcaption>
+</figure>
+<figure class="card" style="margin: 0; width: 310px; padding: 22px; display: flex; flex-direction: column; gap: 16px">
+<blockquote class="serif" style="margin: 0; font-size: 19px; line-height: 1.45">“We joined in the middle of Grade 12. The weekly papers and LMS reports showed us exactly where our son stood.”</blockquote>
+<figcaption style="margin-top: auto; padding-top: 16px; border-top: 1px solid rgba(19,32,59,.1); display: flex; align-items: center; gap: 12px"><span class="ph" style="flex: none; width: 44px; height: 44px; border-radius: 50%; font-size: 10px">Photo</span><span><span style="display: block; font-weight: 600">Anoma Bandara</span><span style="display: block; font-size: 13px; color: #4B566B">Parent · son: A, island 9th</span></span></figcaption>
+</figure>
+</div>
+<div class="px" style="margin-top: 16px; display: flex; align-items: center; justify-content: space-between">
+<div aria-hidden="true" style="display: flex; gap: 6px"><span style="width: 20px; height: 6px; border-radius: 3px; background: #13203B"></span><span style="width: 6px; height: 6px; border-radius: 3px; background: rgba(19,32,59,.25)"></span><span style="width: 6px; height: 6px; border-radius: 3px; background: rgba(19,32,59,.25)"></span></div>
+<div style="display: flex; gap: 8px">
+<button class="rb" type="button" aria-label="Previous testimonial"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"></path><path d="m12 19-7-7 7-7"></path></svg></button>
+<button class="rb" type="button" aria-label="Next testimonial"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
+</div>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":4600}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

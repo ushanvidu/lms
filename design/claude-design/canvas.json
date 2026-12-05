@@ -1,0 +1,116 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Desktop2.dc.html": {
+      "expand": "fill",
+      "h": 5000,
+      "title": "Desktop 1440 · 2 of 2 — testimonials to footer",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 4440,
+      "title": "Desktop 1440 · 1 of 2 — header to results",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "MobileA.dc.html": {
+      "h": 4600,
+      "title": "Mobile · 1 of 2 — about to testimonials",
+      "w": 390,
+      "x": 3510,
+      "y": 1400
+    },
+    "MobileB.dc.html": {
+      "h": 5600,
+      "title": "Mobile · 2 of 2 — resources to footer",
+      "w": 390,
+      "x": 3980,
+      "y": 1400
+    },
+    "MobileFold.dc.html": {
+      "h": 844,
+      "title": "Mobile · first screen",
+      "w": 390,
+      "x": 3040,
+      "y": 1400
+    },
+    "Sinhala.dc.html": {
+      "h": 2000,
+      "title": "Sinhala check · hero + class cards",
+      "w": 390,
+      "x": 4450,
+      "y": 1400
+    },
+    "Timetable.dc.html": {
+      "expand": "fill",
+      "h": 980,
+      "title": "Classes · weekly timetable view (desktop)",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-05T16:20:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "t1",
+    "t2",
+    "t3",
+    "s1"
+  ],
+  "notes": {
+    "s1": {
+      "fill": "orange",
+      "text": "Sample content: every student name, rank, fee, class time and quote is invented for the fictional teacher. Dashed hatched frames are photo and video placeholders.",
+      "w": 400,
+      "x": -480,
+      "y": 0
+    },
+    "t1": {
+      "kind": "title1",
+      "maxW": 2960,
+      "text": "Theme A · Scholar — desktop, 1440 px",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t2": {
+      "kind": "title1",
+      "maxW": 1440,
+      "text": "Timetable view",
+      "w": 240,
+      "x": 3040,
+      "y": -300
+    },
+    "t3": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "Mobile, 390 px",
+      "w": 240,
+      "x": 3040,
+      "y": 1100
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Desktop2.dc.html",
+    "Timetable.dc.html",
+    "MobileFold.dc.html",
+    "MobileA.dc.html",
+    "MobileB.dc.html",
+    "Sinhala.dc.html"
+  ],
+  "pages": [],
+  "title": "Tuition Master Portfolio — Theme A Scholar"
+}

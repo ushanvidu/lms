@@ -1,0 +1,536 @@
+// TutorSites data model. Design notes: docs/architecture.md §3.
+//
+// Conventions
+// - Visitor-facing text is a `Json` column of shape { en?: string; si?: string; ta?: string }
+//   ("Localized"), validated with zod in lib/validation/common.ts. The site's defaultLocale
+//   value is required by the dashboard forms.
+// - Every tenant row carries siteId, an index on it and onDelete: Cascade from Site.
+//   Tenant queries go through forSite(siteId) (lib/db/tenant.ts, phase 4).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------- enums
+
+enum Locale {
+  en
+  si
+  ta
+}
+
+enum MemberRole {
+  OWNER
+  EDITOR
+}
+
+enum SitePlan {
+  BASIC
+  PRO
+}
+
+enum SiteStatus {
+  DRAFT
+  ACTIVE
+  SUSPENDED
+}
+
+enum DomainStatus {
+  NONE
+  PENDING
+  VERIFIED
+  FAILED
+}
+
+enum ThemePreset {
+  SCHOLAR
+  CHALKBOARD
+  BRIGHT_MINDS
+  EXAM_PRO
+}
+
+enum SectionKey {
+  HERO
+  RESULTS_COUNTERS
+  ABOUT
+  CLASSES
+  RESULTS
+  TESTIMONIALS
+  RESOURCES
+  POSTS
+  VIDEOS
+  GALLERY
+  LOCATIONS
+  FAQ
+  CONTACT
+}
+
+enum Syllabus {
+  LOCAL
+  CAMBRIDGE
+  EDEXCEL
+  OTHER
+}
+
+enum Medium {
+  SI
+  EN
+  TA
+}
+
+enum ClassType {
+  THEORY
+  REVISION
+  PAPER
+  INDIVIDUAL
+}
+
+enum ClassMode {
+  PHYSICAL
+  ONLINE
+  HYBRID
+}
+
+enum ClassStatus {
+  DRAFT
+  OPEN
+  FULL
+  CLOSED
+}
+
+enum RankType {
+  ISLAND
+  DISTRICT
+}
+
+enum ResourceType {
+  PDF
+  IMAGE
+  DOC
+  LINK
+  OTHER
+}
+
+enum PostKind {
+  NEWS
+  ARTICLE
+  ANNOUNCEMENT
+}
+
+enum PostStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+}
+
+enum LeadKind {
+  ENQUIRY
+  EMAIL_CAPTURE
+  RESOURCE_DOWNLOAD
+}
+
+enum LeadStatus {
+  NEW
+  READ
+  ARCHIVED
+}
+
+// ---------------------------------------------------------------- auth
+// Better Auth core tables + admin plugin fields. Better Auth generates the ids.
+// `role` is the platform role written by the admin plugin: "user" | "admin".
+// "admin" is our SUPER_ADMIN (Aries staff); see lib/auth/roles.ts.
+
+model User {
+  id            String       @id
+  name          String
+  email         String       @unique
+  emailVerified Boolean      @default(false)
+  image         String?
+  role          String       @default("user")
+  banned        Boolean      @default(false)
+  banReason     String?
+  banExpires    DateTime?
+  phone         String?
+  externalId    String?      @unique // LMS user id
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  memberships   Membership[]
+}
+
+model Session {
+  id             String   @id
+  token          String   @unique
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt      DateTime
+  ipAddress      String?
+  userAgent      String?
+  impersonatedBy String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+// ---------------------------------------------------------------- tenancy
+
+model Site {
+  id                  String        @id @default(cuid())
+  slug                String        @unique // subdomain; lib/validation/common.ts slugSchema
+  customDomain        String?       @unique
+  domainStatus        DomainStatus  @default(NONE)
+  domainVerifiedAt    DateTime?
+  domainCheckedAt     DateTime?
+  plan                SitePlan      @default(BASIC)
+  status              SiteStatus    @default(DRAFT)
+  externalId          String?       @unique // LMS teacher id: provisioning idempotency
+  isDemo              Boolean       @default(false) // seed data: fictional content
+  publishedSnapshotId String?       @unique
+  publishedSnapshot   SiteSnapshot? @relation("PublishedSnapshot", fields: [publishedSnapshotId], references: [id], onDelete: SetNull)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  memberships  Membership[]
+  settings     SiteSettings?
+  profile      TeacherProfile?
+  assets       Asset[]
+  classes      Class[]
+  venues       Venue[]
+  results      Result[]
+  testimonials Testimonial[]
+  resources    Resource[]
+  posts        Post[]
+  videos       Video[]
+  gallery      GalleryImage[]
+  faqs         Faq[]
+  leads        Lead[]
+  snapshots    SiteSnapshot[]  @relation("SiteSnapshots")
+  auditLogs    AuditLog[]
+}
+
+model Membership {
+  id        String     @id @default(cuid())
+  siteId    String
+  site      Site       @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      MemberRole
+  createdAt DateTime   @default(now())
+
+  @@unique([siteId, userId])
+  @@index([userId])
+}
+
+model SiteSettings {
+  siteId            String       @id
+  site              Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  themePreset       ThemePreset  @default(SCHOLAR)
+  tokenOverrides    Json         @default("{}") // { accent?: "#rrggbb" }
+  fontPair          String?
+  sectionOrder      SectionKey[]
+  enabledSections   SectionKey[]
+  defaultLocale     Locale       @default(en) // served unprefixed at "/"
+  enabledLocales    Locale[]     @default([en])
+  whatsapp          String? // E.164, e.g. +94771234567
+  phone             String?
+  email             String?
+  socialLinks       Json         @default("[]") // [{ network, url }]
+  seoTitle          Json?
+  seoDescription    Json?
+  ogImageAssetId    String?
+  googleReviewUrl   String?
+  googleBusinessUrl String?
+  town              Json
+  district          String?
+  subjects          Json         @default("[]") // Localized[]
+  levels            String[] // "AL", "OL", "GRADE_5", ...
+  updatedAt         DateTime     @updatedAt
+}
+
+model TeacherProfile {
+  siteId          String   @id
+  site            Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  name            Json
+  headline        Json
+  bio             Json
+  qualifications  Json     @default("[]") // Localized[]
+  methodPoints    Json     @default("[]") // [{ title: Localized, body: Localized }]
+  heroBadge       Json? // Localized, e.g. "Now enrolling · 2027 & 2026 A/L"
+  stats           Json     @default("[]") // results counters: [{ value, suffix?, label: Localized }]
+  introVideoId    String? // YouTube id
+  portraitAssetId String?
+  updatedAt       DateTime @updatedAt
+}
+
+model Asset {
+  id          String   @id @default(cuid())
+  siteId      String
+  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  key         String   @unique // storage key: sites/{siteId}/...
+  mime        String
+  size        Int
+  width       Int?
+  height      Int?
+  alt         Json?
+  blurDataUrl String?
+  createdAt   DateTime @default(now())
+
+  @@index([siteId])
+}
+
+// ---------------------------------------------------------------- content
+
+model Class {
+  id           String      @id @default(cuid())
+  siteId       String
+  site         Site        @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  slug         String
+  subject      Json
+  gradeOrBatch Json
+  description  Json?
+  syllabus     Syllabus
+  medium       Medium
+  type         ClassType
+  mode         ClassMode
+  venueId      String?
+  venue        Venue?      @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  schedule     Json        @default("[]") // [{ day: 0-6, start: "16:00", end: "18:00" }], Asia/Colombo
+  startDate    DateTime? // batch start -> Event JSON-LD
+  feeLkr       Int?
+  seatsTotal   Int?
+  seatsLeft    Int? // live from the LMS webhook
+  lmsClassId   String?
+  enrollUrl    String?
+  status       ClassStatus @default(DRAFT)
+  sortOrder    Int         @default(0)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([siteId, slug])
+  @@unique([siteId, lmsClassId])
+  @@index([siteId, status])
+}
+
+model Venue {
+  id        String  @id @default(cuid())
+  siteId    String
+  site      Site    @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  name      Json
+  address   Json
+  town      String
+  mapUrl    String?
+  lat       Float?
+  lng       Float?
+  sortOrder Int     @default(0)
+  classes   Class[]
+
+  @@index([siteId])
+}
+
+model Result {
+  id                String    @id @default(cuid())
+  siteId            String
+  site              Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  year              Int
+  exam              Json
+  studentName       String
+  school            String?
+  rankType          RankType?
+  rank              Int?
+  grade             String?
+  zScore            Decimal?  @db.Decimal(6, 4)
+  photoAssetId      String? // rendered only when consentGiven
+  consentGiven      Boolean   @default(false)
+  consentRecordedAt DateTime?
+  verified          Boolean   @default(false)
+  sortOrder         Int       @default(0)
+
+  @@index([siteId, year])
+}
+
+model Testimonial {
+  id           String  @id @default(cuid())
+  siteId       String
+  site         Site    @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  name         String
+  batch        String?
+  result       String?
+  quote        Json
+  videoUrl     String?
+  verified     Boolean @default(false)
+  consentGiven Boolean @default(false)
+  sortOrder    Int     @default(0)
+
+  @@index([siteId])
+}
+
+model Resource {
+  id            String       @id @default(cuid())
+  siteId        String
+  site          Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  slug          String
+  title         Json
+  description   Json?
+  assetId       String?
+  url           String?
+  type          ResourceType
+  size          Int?
+  gated         Boolean      @default(false)
+  downloadCount Int          @default(0)
+  sortOrder     Int          @default(0)
+
+  @@unique([siteId, slug])
+}
+
+model Post {
+  id           String     @id @default(cuid())
+  siteId       String
+  site         Site       @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  slug         String
+  title        Json
+  excerpt      Json?
+  body         Json // { en?: TiptapDoc, si?: TiptapDoc, ta?: TiptapDoc }
+  coverAssetId String?
+  kind         PostKind
+  status       PostStatus @default(DRAFT)
+  publishedAt  DateTime?
+  authorId     String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([siteId, slug])
+  @@index([siteId, status, publishedAt])
+}
+
+model Video {
+  id          String    @id @default(cuid())
+  siteId      String
+  site        Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  youtubeId   String
+  title       Json
+  description Json?
+  uploadDate  DateTime?
+  sortOrder   Int       @default(0)
+
+  @@index([siteId])
+}
+
+model GalleryImage {
+  id        String @id @default(cuid())
+  siteId    String
+  site      Site   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  assetId   String
+  caption   Json?
+  sortOrder Int    @default(0)
+
+  @@index([siteId])
+}
+
+model Faq {
+  id        String @id @default(cuid())
+  siteId    String
+  site      Site   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  question  Json
+  answer    Json
+  sortOrder Int    @default(0)
+
+  @@index([siteId])
+}
+
+model Lead {
+  id         String     @id @default(cuid())
+  siteId     String
+  site       Site       @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  kind       LeadKind
+  name       String?
+  phone      String?
+  email      String?
+  message    String?
+  classId    String?
+  resourceId String?
+  locale     Locale     @default(en)
+  status     LeadStatus @default(NEW)
+  createdAt  DateTime   @default(now())
+
+  @@index([siteId, createdAt])
+}
+
+// ---------------------------------------------------------------- publishing, audit, infra
+
+model SiteSnapshot {
+  id          String   @id @default(cuid())
+  siteId      String
+  site        Site     @relation("SiteSnapshots", fields: [siteId], references: [id], onDelete: Cascade)
+  publishedOf Site?    @relation("PublishedSnapshot")
+  version     Int
+  data        Json
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@unique([siteId, version])
+}
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  siteId         String?
+  site           Site?    @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  actorId        String?
+  impersonatorId String?
+  action         String
+  entity         String
+  entityId       String?
+  diff           Json?
+  ip             String?
+  createdAt      DateTime @default(now())
+
+  @@index([siteId, createdAt])
+}
+
+model WebhookEvent {
+  id         String   @id
+  source     String
+  receivedAt DateTime @default(now())
+}
+
+model RateLimit {
+  key         String   @id
+  windowStart DateTime
+  count       Int
+}

@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TutorSites (working name)
 
-## Getting Started
+Aries Technologies' multi-tenant platform that gives every tuition teacher a premium, SEO-friendly
+one-page website. Architecture: [`docs/architecture.md`](docs/architecture.md). Conventions and
+decisions: [`CLAUDE.md`](CLAUDE.md).
 
-First, run the development server:
+## Local development
+
+Requires Node 24+ and Docker.
 
 ```bash
+cp .env.example .env          # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
+npm install                   # also generates the Prisma client
+npm run db:up                 # Postgres 17 on localhost:5434
+npx prisma migrate dev        # apply migrations
+npm run db:seed               # two FICTIONAL demo teachers + a demo super-admin
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| URL | What |
+|---|---|
+| http://localhost:3000 | Marketing page |
+| http://app.localhost:3000 | Teacher dashboard (sign in / sign up) |
+| http://kavindu-maths.localhost:3000 | Teacher site (phase 3) |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Demo accounts (password `demo-password-123`, set by `SEED_DEMO_PASSWORD`):
+`admin.demo@example.com` (super-admin), `kavindu.demo@example.com`, `dilani.demo@example.com`.
+All demo people, results and contact details are fictional.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Checks
 
-## Learn More
+```bash
+npm run check   # lint + typecheck + unit tests
+npm run build
+```
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Deployment notes (Vercel + Supabase, wildcard domains) arrive in `DEPLOY.md` in phase 8.

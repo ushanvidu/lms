@@ -1,0 +1,21 @@
+# Local development database only. Production uses Supabase Postgres (see docs/architecture.md).
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tutorsites
+      POSTGRES_PASSWORD: tutorsites
+      POSTGRES_DB: tutorsites
+    ports:
+      - "5434:5432" # 5434: avoids Homebrew Postgres (5432) and other local projects (5433)
+    volumes:
+      - tutorsites-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tutorsites"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  tutorsites-db:

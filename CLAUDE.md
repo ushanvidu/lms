@@ -43,6 +43,11 @@ Full architecture, Prisma schema, token format and caching strategy: [`docs/arch
 | D13 | `TeacherProfile.stats` (results counters) and `heroBadge` added, from the Claude Design boards. `methodPoints` is `[{ title, body }]`. | decided (phase 1) |
 | D14 | Claude Design source for the Scholar theme is saved in `design/claude-design/` (from the claude.ai artifact "Tuition Master Portfolio — Theme A Scholar"). Phase 2 takes tokens from it. | decided (phase 1) |
 | D15 | Example campus in all demo/sample content: **Faculty of Engineering, University of Ruhuna**. | decided (phase 2) |
+| D16 | Themes = **preset × colourway × font pair**. 4 presets, each with 3 curated colourways plus a `custom` colourway derived from the teacher's primary + accent; any font pair works on any preset. `tokenOverrides = { colorway?, primary?, accent? }`. | proposed (phase 2) |
+| D17 | Colours always pass WCAG AA on the public site: unreadable accents are moved to the nearest readable shade (hue kept), light primaries darkened, and blending accents get an outline. The dashboard shows `accent-adjusted` / `accent-visibility` / `primary-adjusted` warnings. | proposed (phase 2) |
+| D18 | **Copy overrides**: every built-in site string is a key in `lib/i18n/copy.ts`; `SiteSettings.copyOverrides` lets teachers rewrite any of them per language, in any script. Known keys only, ≤ 200 chars, no new placeholders. | proposed (phase 2) |
+| D19 | Demo site `kavindu-maths` is **English only** (user request); `dilani-scholarship` stays Sinhala only. | decided (phase 2) |
+| D20 | Built-in Sinhala strings follow the design boards; Tamil strings are drafts. **Both need native-speaker review before launch.** | open |
 
 ## Conventions
 - **Server-first**: Server Components by default. Client JS on public sites only for class filters, carousel, language menu and forms. Public-page JS budget is < 100 KB gzipped.
@@ -69,10 +74,20 @@ Full architecture, Prisma schema, token format and caching strategy: [`docs/arch
 - `lib/db/client.ts` (raw, restricted) · `lib/db/platform.ts` (cross-site queries) · `lib/validation/common.ts` (zod) · `lib/i18n/*`
 - Seed: `prisma/seed.ts` + `prisma/seed/demo-sites.ts` (fictional data) + `prisma/seed/validate.ts` (same zod schemas as the dashboard).
 
+## Layout (phase 2: design system)
+- `lib/theme/`: `color.ts` (WCAG + OKLCH), `tokens.ts`, `presets.ts`, `font-pairs.ts`, `fonts.ts` (next/font; options must be literal objects, no spreads), `resolve.ts` (`resolveTheme`, `themeCssVars`, `themeDataAttributes`).
+- `app/site.css`: teacher-site stylesheet. The Tailwind palette is removed; use token utilities only (`bg-bg`, `bg-surface`, `text-ink`, `text-muted`, `bg-accent text-on-accent`, `border-line`, `rounded-card`, `text-h2`, `tp-heading`, `tp-eyebrow`, `tp-inverse`…).
+- `components/site/ui/*` (server components, localised strings in) · `components/site/theme-root.ts` · `components/site/icons.tsx`
+- `lib/i18n/copy.ts` (`COPY`, `createCopy`) · `lib/validation/copy.ts` · `lib/format.ts` (times "8.00 am", "පෙ.ව. 8.00", fees "LKR 3,500" / "රු. 3,500") · `lib/content/class-view.ts`
+- `/dev/themes` (`app/dev/*`, its own root layout): on in `next dev`; in a build only with `ENABLE_DEV_PAGES=1` set at build time.
+
 ## Known follow-ups
 - A signed-out visit to the dashboard redirects after the static shell streams (HTTP 200 + client redirect). Phase 6 adds an optimistic cookie check in `proxy.ts` for a real 307.
 - Phase-1 sign-in/up forms are plain; phase 6 rebuilds the dashboard with shadcn/ui + React Hook Form.
+- Language switch on small screens becomes a compact menu (client island) in phase 3. The class filter chips are server-rendered and get their island in phase 3.
+- The public site sets `themeRootProps` on `<body>` and the `<html lang>` per locale (phase 3).
 
 ## Phase log
 - **Phase 0 (2026-12-05)**: architecture proposed in `docs/architecture.md`; decisions D1–D5 taken, D6–D9 awaiting approval. No app code yet.
 - **Phase 1 (2026-12-05)**: scaffold. Prisma schema + 2 migrations, Docker Postgres, zod env, Better Auth (email/password, Google-ready, admin plugin), host proxy for platform/app hosts, sign-in/up + dashboard site list, branded 404, idempotent seed (2 fictional teachers: 6 + 4 classes, plus a super-admin), 58 unit tests. Deps added: prisma, @prisma/client, @prisma/adapter-pg, pg, better-auth, zod, tsx, vitest, @types/pg; @types/node bumped to ^24.
+- **Phase 2 (2026-12-05)**: design system. 4 presets × 3 colourways from the Claude Design tokens, custom colourways, AA-guaranteed accent overrides, 4 font pairs with Sinhala/Tamil faces via next/font, `app/site.css` token utilities, Sinhala/Tamil metrics, 14 site components, per-site copy overrides (`copyOverrides` migration), `/dev/themes` gallery. `kavindu-maths` demo made English only; Ruhuna campus in the seed. 106 unit tests. No new dependencies.

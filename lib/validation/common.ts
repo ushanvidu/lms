@@ -89,7 +89,21 @@ export type ScheduleSlot = z.infer<typeof scheduleSchema>[number];
 
 export const hexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex colour, e.g. #1f3a5f");
 
-export const tokenOverridesSchema = z.object({ accent: hexColorSchema.optional() }).strict();
+/**
+ * SiteSettings.tokenOverrides. colorway = a curated colourway id of the site's preset, or
+ * "custom" (then primary is required). accent works with any colourway.
+ */
+export const tokenOverridesSchema = z
+  .object({
+    colorway: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
+    primary: hexColorSchema.optional(),
+    accent: hexColorSchema.optional(),
+  })
+  .strict()
+  .refine((v) => v.colorway !== "custom" || v.primary !== undefined, {
+    message: "Choose your main colour for a custom colour scheme",
+    path: ["primary"],
+  });
 
 // ---------------------------------------------------------------- teacher profile
 

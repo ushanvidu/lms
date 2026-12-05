@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { classifyHost } from "@/lib/tenancy/host";
-import { env, platformOrigins } from "@/lib/env";
+import { devPagesEnabled, env, platformOrigins } from "@/lib/env";
 
 /**
  * Host-based routing (docs/architecture.md §1).
@@ -10,13 +10,16 @@ import { env, platformOrigins } from "@/lib/env";
  * suspended sites arrive in phase 4.
  */
 export function proxy(request: NextRequest) {
-  const { PLATFORM_DOMAIN } = env();
+  const e = env();
+  const { PLATFORM_DOMAIN } = e;
   const host = classifyHost(request.headers.get("host"), PLATFORM_DOMAIN);
   const url = request.nextUrl.clone();
   const path = url.pathname === "/" ? "" : url.pathname;
 
   switch (host.kind) {
     case "platform":
+      // Internal tools (/dev/themes) live outside the three product roots.
+      if ((url.pathname === "/dev" || url.pathname.startsWith("/dev/")) && devPagesEnabled(e)) return NextResponse.next();
       url.pathname = `/platform${path}`;
       return NextResponse.rewrite(url);
     case "app":

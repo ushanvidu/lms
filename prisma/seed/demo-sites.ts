@@ -98,7 +98,7 @@ export type DemoSite = {
 const PAST_PAPERS_URL = "https://www.doenets.lk/pastpapers";
 
 // --------------------------------------------------------------------------------------------
-// Demo A — A/L Combined Mathematics, Nugegoda. English + Sinhala. Matches the Claude Design
+// Demo A — A/L Combined Mathematics, Nugegoda. English only (by request). Matches the Claude Design
 // "Tuition Master Portfolio — Theme A Scholar" boards (design/claude-design/).
 // --------------------------------------------------------------------------------------------
 const kavindu: DemoSite = {
@@ -110,7 +110,7 @@ const kavindu: DemoSite = {
   settings: {
     themePreset: "SCHOLAR",
     defaultLocale: "en",
-    enabledLocales: ["en", "si"],
+    enabledLocales: ["en"],
     whatsapp: "+94700000101",
     phone: "+94700000101",
     email: "kavindu.demo@example.com",
@@ -118,69 +118,64 @@ const kavindu: DemoSite = {
       { network: "youtube", url: "https://www.youtube.com/@example" },
       { network: "facebook", url: "https://www.facebook.com/example" },
     ],
-    town: { en: "Nugegoda", si: "නුගේගොඩ" },
+    town: { en: "Nugegoda" },
     district: "Colombo",
-    subjects: [{ en: "Combined Mathematics", si: "සංයුක්ත ගණිතය" }],
+    subjects: [{ en: "Combined Mathematics" }],
     levels: ["AL"],
   },
   profile: {
-    name: { en: "Kavindu Jayasinghe", si: "කවිඳු ජයසිංහ" },
+    name: { en: "Kavindu Jayasinghe" },
     headline: {
       en: "A/L Combined Mathematics, mastered step by step.",
-      si: "උසස් පෙළ සංයුක්ත ගණිතය, පියවරෙන් පියවර ප්‍රගුණ කරමු.",
     },
     bio: {
       en: "Kavindu graduated from the Faculty of Engineering, University of Ruhuna, and has taught A/L Combined Mathematics for 12 years. More than 9,000 students have learned with him in Nugegoda, Gampaha and online across the island.",
-      si: "කවිඳු රුහුණ විශ්වවිද්‍යාලයේ ඉංජිනේරු පීඨයේ උපාධිධාරියෙකි. වසර 12ක් තිස්සේ උසස් පෙළ සංයුක්ත ගණිතය උගන්වන ඔහුගෙන් නුගේගොඩ, ගම්පහ සහ මාර්ගගතව දිවයින පුරා සිසුන් 9,000කට වැඩි පිරිසක් ඉගෙන ගෙන ඇත.",
     },
     qualifications: [
-      { en: "BSc Eng (Hons), Faculty of Engineering, University of Ruhuna", si: "BSc Eng (Hons), ඉංජිනේරු පීඨය, රුහුණ විශ්වවිද්‍යාලය" },
-      { en: "12 years teaching", si: "වසර 12ක ඉගැන්වීම් අත්දැකීම" },
-      { en: "Sinhala & English medium", si: "සිංහල සහ ඉංග්‍රීසි මාධ්‍ය" },
+      { en: "BSc Eng (Hons), Faculty of Engineering, University of Ruhuna" },
+      { en: "12 years teaching" },
+      { en: "Sinhala & English medium" },
     ],
     methodPoints: [
       {
-        title: { en: "Concept first", si: "සංකල්පය මුලින්" },
+        title: { en: "Concept first" },
         body: {
           en: "Every topic starts with why a method works, so students can handle questions they have never seen.",
-          si: "ක්‍රමයක් ක්‍රියා කරන්නේ ඇයිදැයි තේරුම් ගැනීමෙන් සෑම පාඩමක්ම ආරම්භ වන නිසා, මින් පෙර නොදුටු ප්‍රශ්නවලටද සිසුන්ට මුහුණ දිය හැක.",
         },
       },
       {
-        title: { en: "Exam-pattern practice", si: "විභාග රටාවට පුහුණුව" },
+        title: { en: "Exam-pattern practice" },
         body: {
           en: "Weekly papers set to the A/L structure, timed and marked, so the exam hall feels familiar.",
-          si: "උසස් පෙළ ව්‍යුහයට සකස් කළ සතිපතා ප්‍රශ්න පත්‍ර, කාලය මැන ලකුණු කරන නිසා විභාග ශාලාව හුරුපුරුදු වේ.",
         },
       },
       {
-        title: { en: "Feedback you can see", si: "පෙනෙන ප්‍රතිපෝෂණ" },
+        title: { en: "Feedback you can see" },
         body: {
           en: "Marked scripts and monthly progress reports in the LMS, for students and their parents.",
-          si: "LMS හරහා සිසුන්ට සහ දෙමාපියන්ට ලකුණු කළ පිළිතුරු පත්‍ර සහ මාසික ප්‍රගති වාර්තා.",
         },
       },
     ],
-    heroBadge: { en: "Now enrolling · 2027 and 2026 A/L", si: "දැන් ලියාපදිංචි විය හැක · 2027 සහ 2026 උ/පෙ" },
+    heroBadge: { en: "Now enrolling · 2027 and 2026 A/L" },
     stats: [
-      { value: 12, label: { en: "years teaching", si: "ඉගැන්වීම් වසර" } },
-      { value: 9000, suffix: "+", label: { en: "students taught", si: "ඉගෙනගත් සිසුන්" } },
-      { value: 1400, suffix: "+", label: { en: "A passes", si: "A සාමාර්ථ" } },
-      { value: 31, label: { en: "island rankers", si: "දිවයින් ස්ථාන ලාභීන්" } },
+      { value: 12, label: { en: "years teaching" } },
+      { value: 9000, suffix: "+", label: { en: "students taught" } },
+      { value: 1400, suffix: "+", label: { en: "A passes" } },
+      { value: 31, label: { en: "island rankers" } },
     ],
   },
   venues: [
     {
       key: "nugegoda",
-      name: { en: "Nugegoda hall", si: "නුගේගොඩ ශාලාව" },
-      address: { en: "High Level Road, Nugegoda", si: "හයිලෙවල් පාර, නුගේගොඩ" },
+      name: { en: "Nugegoda hall" },
+      address: { en: "High Level Road, Nugegoda" },
       town: "Nugegoda",
       mapUrl: "https://maps.google.com/?q=Nugegoda",
     },
     {
       key: "gampaha",
-      name: { en: "Gampaha hall", si: "ගම්පහ ශාලාව" },
-      address: { en: "Colombo Road, Gampaha", si: "කොළඹ පාර, ගම්පහ" },
+      name: { en: "Gampaha hall" },
+      address: { en: "Colombo Road, Gampaha" },
       town: "Gampaha",
       mapUrl: "https://maps.google.com/?q=Gampaha",
     },
@@ -188,8 +183,8 @@ const kavindu: DemoSite = {
   classes: [
     {
       slug: "2027-al-theory-nugegoda",
-      subject: { en: "Combined Mathematics", si: "සංයුක්ත ගණිතය" },
-      gradeOrBatch: { en: "2027 A/L", si: "2027 උ/පෙ" },
+      subject: { en: "Combined Mathematics" },
+      gradeOrBatch: { en: "2027 A/L" },
       syllabus: "LOCAL",
       medium: "SI",
       type: "THEORY",
@@ -205,8 +200,8 @@ const kavindu: DemoSite = {
     },
     {
       slug: "2027-al-theory-gampaha",
-      subject: { en: "Combined Mathematics", si: "සංයුක්ත ගණිතය" },
-      gradeOrBatch: { en: "2027 A/L", si: "2027 උ/පෙ" },
+      subject: { en: "Combined Mathematics" },
+      gradeOrBatch: { en: "2027 A/L" },
       syllabus: "LOCAL",
       medium: "SI",
       type: "THEORY",
@@ -222,9 +217,9 @@ const kavindu: DemoSite = {
     },
     {
       slug: "2027-al-theory-online-english",
-      subject: { en: "Combined Mathematics", si: "සංයුක්ත ගණිතය" },
-      gradeOrBatch: { en: "2027 A/L", si: "2027 උ/පෙ" },
-      description: { en: "Live on Zoom · recordings in LMS", si: "Zoom සජීවී · LMS හි පටිගත කිරීම්" },
+      subject: { en: "Combined Mathematics" },
+      gradeOrBatch: { en: "2027 A/L" },
+      description: { en: "Live on Zoom · recordings in LMS" },
       syllabus: "LOCAL",
       medium: "EN",
       type: "THEORY",
@@ -239,8 +234,8 @@ const kavindu: DemoSite = {
     },
     {
       slug: "2026-al-revision-nugegoda",
-      subject: { en: "Combined Mathematics", si: "සංයුක්ත ගණිතය" },
-      gradeOrBatch: { en: "2026 A/L", si: "2026 උ/පෙ" },
+      subject: { en: "Combined Mathematics" },
+      gradeOrBatch: { en: "2026 A/L" },
       syllabus: "LOCAL",
       medium: "SI",
       type: "REVISION",
@@ -255,9 +250,9 @@ const kavindu: DemoSite = {
     },
     {
       slug: "2026-al-revision-online",
-      subject: { en: "Combined Mathematics", si: "සංයුක්ත ගණිතය" },
-      gradeOrBatch: { en: "2026 A/L", si: "2026 උ/පෙ" },
-      description: { en: "Live on Zoom · recordings in LMS", si: "Zoom සජීවී · LMS හි පටිගත කිරීම්" },
+      subject: { en: "Combined Mathematics" },
+      gradeOrBatch: { en: "2026 A/L" },
+      description: { en: "Live on Zoom · recordings in LMS" },
       syllabus: "LOCAL",
       medium: "SI",
       type: "REVISION",
@@ -271,8 +266,8 @@ const kavindu: DemoSite = {
     },
     {
       slug: "2026-al-paper-gampaha",
-      subject: { en: "Combined Mathematics", si: "සංයුක්ත ගණිතය" },
-      gradeOrBatch: { en: "2026 A/L", si: "2026 උ/පෙ" },
+      subject: { en: "Combined Mathematics" },
+      gradeOrBatch: { en: "2026 A/L" },
       syllabus: "LOCAL",
       medium: "SI",
       type: "PAPER",
@@ -287,11 +282,11 @@ const kavindu: DemoSite = {
     },
   ],
   results: [
-    { year: 2025, exam: { en: "G.C.E. A/L", si: "අ.පො.ස. උ/පෙ" }, studentName: "Sanduni Perera", school: "Lakeview College, Colombo", rankType: "ISLAND", rank: 1, grade: "A", zScore: "3.2147", verified: true },
-    { year: 2025, exam: { en: "G.C.E. A/L", si: "අ.පො.ස. උ/පෙ" }, studentName: "Kaveesha Wijeratne", school: "St. Aidan's College, Nugegoda", rankType: "ISLAND", rank: 4, grade: "A", zScore: "3.0912", verified: true },
-    { year: 2025, exam: { en: "G.C.E. A/L", si: "අ.පො.ස. උ/පෙ" }, studentName: "Tharindu Bandara", school: "Green Hill Vidyalaya, Gampaha", rankType: "DISTRICT", rank: 1, grade: "A", zScore: "2.9876", verified: true },
-    { year: 2024, exam: { en: "G.C.E. A/L", si: "අ.පො.ස. උ/පෙ" }, studentName: "Ishara Fernando", school: "Palm Grove Girls' School, Colombo", rankType: "ISLAND", rank: 12, grade: "A", zScore: "2.8431", verified: true },
-    { year: 2023, exam: { en: "G.C.E. A/L", si: "අ.පො.ස. උ/පෙ" }, studentName: "Ravindu Silva", school: "Riverside Central College, Kelaniya", rankType: "DISTRICT", rank: 3, grade: "A", zScore: "2.7710", verified: false },
+    { year: 2025, exam: { en: "G.C.E. A/L" }, studentName: "Sanduni Perera", school: "Lakeview College, Colombo", rankType: "ISLAND", rank: 1, grade: "A", zScore: "3.2147", verified: true },
+    { year: 2025, exam: { en: "G.C.E. A/L" }, studentName: "Kaveesha Wijeratne", school: "St. Aidan's College, Nugegoda", rankType: "ISLAND", rank: 4, grade: "A", zScore: "3.0912", verified: true },
+    { year: 2025, exam: { en: "G.C.E. A/L" }, studentName: "Tharindu Bandara", school: "Green Hill Vidyalaya, Gampaha", rankType: "DISTRICT", rank: 1, grade: "A", zScore: "2.9876", verified: true },
+    { year: 2024, exam: { en: "G.C.E. A/L" }, studentName: "Ishara Fernando", school: "Palm Grove Girls' School, Colombo", rankType: "ISLAND", rank: 12, grade: "A", zScore: "2.8431", verified: true },
+    { year: 2023, exam: { en: "G.C.E. A/L" }, studentName: "Ravindu Silva", school: "Riverside Central College, Kelaniya", rankType: "DISTRICT", rank: 3, grade: "A", zScore: "2.7710", verified: false },
   ],
   testimonials: [
     {
@@ -305,7 +300,6 @@ const kavindu: DemoSite = {
       batch: "2024 A/L",
       quote: {
         en: "The monthly reports in the LMS told us exactly where our son was struggling, long before the exam.",
-        si: "LMS හි මාසික වාර්තා නිසා විභාගයට බොහෝ කලින්ම අපේ පුතාට අපහසු තැන් අපිට දැනගන්න පුළුවන් වුණා.",
       },
     },
     {
@@ -317,24 +311,21 @@ const kavindu: DemoSite = {
   ],
   faqs: [
     {
-      question: { en: "How do I enrol in a class?", si: "පන්තියකට ලියාපදිංචි වන්නේ කෙසේද?" },
+      question: { en: "How do I enrol in a class?" },
       answer: {
         en: "Tap “Enrol” on the class you want. You will be taken to the LMS to register and pay. Message us on WhatsApp if you need help.",
-        si: "ඔබට අවශ්‍ය පන්තියේ “ලියාපදිංචි වන්න” ඔබන්න. ලියාපදිංචි වීමට සහ ගෙවීමට LMS වෙත යොමු වේ. උදව් අවශ්‍ය නම් WhatsApp හරහා පණිවිඩයක් එවන්න.",
       },
     },
     {
-      question: { en: "Are online classes recorded?", si: "මාර්ගගත පන්ති පටිගත කර තිබේද?" },
+      question: { en: "Are online classes recorded?" },
       answer: {
         en: "Yes. Every online class is recorded and available in the LMS for 14 days.",
-        si: "ඔව්. සෑම මාර්ගගත පන්තියක්ම පටිගත කර LMS හි දින 14ක් නැරඹිය හැක.",
       },
     },
     {
-      question: { en: "Can I join in the middle of the year?", si: "වසර මැද සිට පන්තියට එක්විය හැකිද?" },
+      question: { en: "Can I join in the middle of the year?" },
       answer: {
         en: "Yes. Recordings of the earlier lessons are in the LMS so you can catch up.",
-        si: "ඔව්. පෙර පාඩම්වල පටිගත කිරීම් LMS හි ඇති නිසා ඔබට ඉක්මනින් ඉදිරියට යා හැක.",
       },
     },
   ],
@@ -342,16 +333,12 @@ const kavindu: DemoSite = {
     {
       slug: "2027-al-theory-batch-starts",
       kind: "ANNOUNCEMENT",
-      title: { en: "2027 A/L theory batch starts on 9 January", si: "2027 උ/පෙ න්‍යාය කණ්ඩායම ජනවාරි 9 ආරම්භ වේ" },
+      title: { en: "2027 A/L theory batch starts on 9 January" },
       excerpt: { en: "Classes in Nugegoda, Gampaha and online. Seats are limited in every hall." },
       body: {
         en: [
           "The 2027 A/L Combined Mathematics theory batch starts on Saturday 9 January in Nugegoda, Sunday 10 January in Gampaha and Wednesday 13 January online.",
           "Seats are limited in both halls. Enrol through the LMS to keep your place.",
-        ],
-        si: [
-          "2027 උසස් පෙළ සංයුක්ත ගණිතය න්‍යාය කණ්ඩායම ජනවාරි 9 සෙනසුරාදා නුගේගොඩ, ජනවාරි 10 ඉරිදා ගම්පහ සහ ජනවාරි 13 බදාදා මාර්ගගතව ආරම්භ වේ.",
-          "ශාලා දෙකෙහිම ආසන සීමිතයි. ඔබේ ආසනය වෙන් කර ගැනීමට LMS හරහා ලියාපදිංචි වන්න.",
         ],
       },
       publishedAt: "2026-11-25T09:00:00+05:30",
@@ -373,7 +360,7 @@ const kavindu: DemoSite = {
   resources: [
     {
       slug: "al-combined-maths-past-papers",
-      title: { en: "A/L Combined Maths past papers", si: "උ/පෙ සංයුක්ත ගණිතය පසුගිය ප්‍රශ්න පත්‍ර" },
+      title: { en: "A/L Combined Maths past papers" },
       description: { en: "Official past papers from the Department of Examinations." },
       type: "LINK",
       url: PAST_PAPERS_URL,

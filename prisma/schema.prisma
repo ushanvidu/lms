@@ -262,7 +262,8 @@ model SiteSettings {
   siteId            String       @id
   site              Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
   themePreset       ThemePreset  @default(SCHOLAR)
-  tokenOverrides    Json         @default("{}") // { accent?: "#rrggbb" }
+  tokenOverrides    Json         @default("{}") // { colorway?, primary?, accent? } lib/validation/common.ts
+  copyOverrides     Json         @default("{}") // { [copyKey]: Localized } lib/validation/copy.ts
   fontPair          String?
   sectionOrder      SectionKey[]
   enabledSections   SectionKey[]

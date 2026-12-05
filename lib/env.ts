@@ -43,6 +43,9 @@ export const envSchema = z
     LMS_HMAC_SECRET: optionalString,
 
     SEED_DEMO_PASSWORD: optionalString,
+
+    // /dev/* pages (theme gallery). Always on in development; set to 1 to expose on a build (CI, axe).
+    ENABLE_DEV_PAGES: z.enum(["0", "1"]).optional(),
   })
   .superRefine((e, ctx) => {
     if (e.STORAGE_DRIVER === "r2") {
@@ -77,6 +80,10 @@ let cached: Env | undefined;
 export function env(): Env {
   cached ??= parseEnv(process.env);
   return cached;
+}
+
+export function devPagesEnabled(e: Env): boolean {
+  return e.ENABLE_DEV_PAGES === "1" || (e.NODE_ENV === "development" && e.ENABLE_DEV_PAGES !== "0");
 }
 
 /** http for localhost-style domains, https everywhere else. */

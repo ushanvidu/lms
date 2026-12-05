@@ -11,6 +11,8 @@ Status: phase 0 proposal, **approved at the start of phase 1**. The schema as bu
 - Local Postgres runs on port **5434**.
 - The marketing site and dashboard are English only (D10).
 
+Phase 2 added `SiteSettings.copyOverrides` and changed `tokenOverrides` to `{ colorway?, primary?, accent? }`; the theme system as built is in §6.
+
 ## 1. Hosts and routing
 
 | Host | Serves | Internal route |
@@ -529,44 +531,48 @@ Notes:
 
 Server Actions use `updateTag` (read-your-writes for the teacher). Route Handlers (webhooks, cron) use `revalidateTag(tag, 'max')`, per Next 16 (the single-argument form is deprecated). On Vercel, tag invalidation is shared across instances.
 
-## 6. Theme-token format
+## 6. Theme system (as built in phase 2)
 
-Each preset is a typed object in `lib/theme/presets/<id>.ts`:
+The phase-0 proposal (one file per preset with fixed fonts) was replaced by the design below. It keeps the same idea, `--tp-*` CSS variables mapped onto Tailwind, but separates **preset**, **colourway** and **font pair** so teachers can mix them.
 
-```ts
-export type ThemeTokens = {
-  id: 'scholar' | 'chalkboard' | 'bright-minds' | 'exam-pro';
-  color: { bg; surface; surfaceAlt; text; muted; primary; onPrimary; accent; onAccent; border; ring; success; warning }; // hex strings
-  font: {
-    heading: FontRef; body: FontRef; sinhala: FontRef; tamil: FontRef;   // next/font CSS-variable names
-    lineHeight: { latin: number; sinhalaTamil: number };                 // e.g. 1.5 vs 1.75
-  };
-  type: Record<'-1' | '0' | '1' | '2' | '3' | '4' | '5', string>;       // fluid clamp() sizes
-  weight: { body: number; heading: number };
-  space: Record<1 | 2 | 3 | 4 | 6 | 8 | 12 | 16 | 24, string>;
-  radius: { sm: string; md: string; lg: string; pill: string };
-  shadow: { sm: string; md: string; lg: string };
-  motion: { fast: string; base: string; slow: string; easing: string };
-  decor: { highlight: 'none' | 'chalk' | 'underline' | 'blob' };        // Chalkboard → hand-drawn SVGs
-  fontPairs: Record<string, { heading: FontRef; body: FontRef }>;       // what a teacher may switch to
-};
-```
+| File | What it holds |
+|---|---|
+| `lib/theme/tokens.ts` | Types: `ThemePreset`, `ColorTokens`, `Colorway`, `FontPairId`, `DecorStyle` |
+| `lib/theme/presets.ts` | The 4 presets: shape (radius, border width/style), shadows, type scale/weight/tracking/transform, motion, decor, default font pair, and **3 curated colourways each** |
+| `lib/theme/font-pairs.ts` | 4 font pairs (classic, handwritten, rounded, condensed). Each CSS stack runs Latin → Sinhala → Tamil and the browser falls through per glyph |
+| `lib/theme/fonts.ts` | `next/font/google` loaders for the 14 faces (self-hosted, `preload: false`, script subsets only) |
+| `lib/theme/color.ts` | WCAG contrast, OKLCH conversion, `ensureContrast` (moves lightness, keeps hue), `mix` |
+| `lib/theme/resolve.ts` | `resolveTheme(choice)` → colours + font pair + warnings; `themeCssVars`, `themeDataAttributes` |
+| `components/site/theme-root.ts` | Props for the site root: font classes, `--tp-*` style, `data-theme/mode/decor`, `lang` |
+| `app/site.css` | Teacher-site stylesheet. Tailwind's palette is removed (`--color-*: initial`) and `@theme inline` maps utilities to tokens: `bg-bg`, `bg-surface`, `text-ink`, `text-muted`, `bg-accent`, `rounded-card`, `shadow-card`, `text-display/h2/h3/lead`… |
 
-- `lib/theme/css.ts` turns each preset into `[data-theme="scholar"] { --tp-color-bg: …; --tp-font-heading: …; … }`, at build time into one small CSS file.
-- **Per-site overrides** become a tiny inline `<style>` holding only the changed variables (for example `--tp-color-accent` and the computed `--tp-color-on-accent`).
-- `app/globals.css` maps Tailwind to the variables with `@theme inline` (`--color-primary: var(--tp-color-primary)`, `--font-heading: var(--tp-font-heading)`, `--radius-lg: var(--tp-radius-lg)`…), so components use plain utilities like `bg-primary`, `font-heading` and `rounded-lg` and stay theme-agnostic.
-- `:lang(si)` and `:lang(ta)` swap in the Sinhala/Tamil faces and the taller line-height.
-- **Accent override:** `lib/theme/contrast.ts` (our own WCAG 2.x relative-luminance code) picks a black or white `onAccent` that is ≥ 4.5:1. If neither passes against `bg`, the dashboard shows a warning and suggests the nearest passing shade.
-- Presets are also exported as `tokens.json`, so values from Claude Design can replace them in phase 2.
+`SiteSettings.tokenOverrides` = `{ colorway?, primary?, accent? }` (`lib/validation/common.ts`):
 
-Preset direction (to be finalised in phase 2):
+- `colorway`: a curated colourway id of the preset, or `"custom"`. Custom derives a whole colourway (background tint, surfaces, text, muted, inverse band) from the teacher's **primary** + **accent** and the preset's light or dark mode.
+- `accent` works on any colourway. The button-text colour is picked automatically (≥ 4.5:1). If no text colour can reach 4.5:1 on that shade, the accent's lightness is moved to the nearest readable shade, keeping its hue (`accent-adjusted` warning). If the accent blends into the page (< 3:1), buttons get a contrasting outline (`accent-visibility` warning).
+- A custom primary that is too light for text or outlines is darkened (`primary-adjusted` warning).
+- The result always passes every check in `contrastChecks` (text, muted, on-primary, on-accent, inverse band, primary and focus-ring visibility). Unit tests cover all 12 curated colourways and hundreds of random custom colours.
+- The dashboard (phase 6) shows the warnings next to the colour pickers.
 
-| Preset | Palette | Type | Shape |
-|---|---|---|---|
-| Scholar | ivory, navy, gold | serif headings (e.g. Fraunces) + sans body; Noto Serif Sinhala/Tamil | small radius, soft shadows |
-| Chalkboard | green-black, chalk white, yellow | hand-lettered headings (e.g. Kalam) + rounded sans; Noto Sans Sinhala/Tamil | hand-drawn highlight SVGs |
-| Bright Minds | white, sky blue, coral | rounded sans (e.g. Nunito); Noto Sans Sinhala, Baloo Thambi 2 for Tamil | large radius, playful |
-| Exam Pro | near-black, one electric accent | bold condensed headings (e.g. Oswald) + Inter; Noto Sans Sinhala/Tamil bold | sharp, high contrast |
+`font-pair` (`SiteSettings.fontPair`) can be any pair on any preset; the preset's own pair is the default.
+
+**Sinhala and Tamil:** `:lang(si)` / `:lang(ta)` set `--tp-script-scale: 0.8` (headings), heading leading 1.34, body leading 1.8 and no negative tracking, with weights of at least 600 and no uppercase. Values come from the Claude Design Sinhala board.
+
+**Decor per preset:** Scholar gold underline, Chalkboard hand-drawn chalk stroke (inline SVG mask), Bright Minds highlighter blob, Exam Pro marker block. Apply it with `<Highlight>`.
+
+**Motion:** `.tp-rise` animates only under `prefers-reduced-motion: no-preference`, and `.tp-transition` drops to 0 ms under `reduce`.
+
+### Copy overrides
+
+Every built-in visitor-facing string (buttons, section headings, labels, badges, day names, am/pm) is a key in `lib/i18n/copy.ts` with en/si/ta text. `SiteSettings.copyOverrides` = `{ [key]: { en?, si?, ta? } }` lets a teacher replace any of them per language, in any script (an English heading on the Sinhala page is just the `si` override written in English). `copyOverridesSchema` allows only known keys, 1–200 characters, and only placeholders that the default text uses. `createCopy(locale, overrides)` returns `t(key, vars)`.
+
+### Components (`components/site/ui/`)
+
+Button/ButtonLink (accent, primary, outline, ghost; tap targets ≥ 44px), Tag, Chip (`aria-pressed`), Card, Section + SectionHeader, StatList (real numbers in the HTML), Highlight, ClassCard, ResultCard, TestimonialCard (no star ratings), FaqItem (`details`/`summary`, no JS), Notice, MobileActionBar, LanguageSwitch, plus inline icons. All are Server Components that take already-localised strings. `lib/format.ts` and `lib/content/class-view.ts` do the localising and formatting.
+
+### `/dev/themes`
+
+Internal gallery (noindex) showing every component in every preset, all colourways, a custom colourway, an accent that blends in, copy overrides, Sinhala and Tamil samples and all font pairs. Data comes from the fictional seed, with no DB access. It is on in `next dev`; a build serves it only when `ENABLE_DEV_PAGES=1` is set **at build time** (it is prerendered). Otherwise it is a 404, and the proxy never passes `/dev` through.
 
 ## 7. Tenant isolation
 

@@ -13,7 +13,7 @@ describe("demo seed data", () => {
 
     const [maths, scholarship] = DEMO_SITES;
     expect(maths.settings.town.en).toBe("Nugegoda");
-    expect(maths.settings.enabledLocales).toEqual(["en", "si"]);
+    expect(maths.settings.enabledLocales).toEqual(["en"]);
     expect(scholarship.settings.district).toBe("Kandy");
     expect(scholarship.settings.enabledLocales).toEqual(["si"]);
   });

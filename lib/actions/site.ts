@@ -3,7 +3,7 @@
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { okResult, type ActionResult } from "@/lib/dashboard/action-result";
-import { afterEdit, editorContext, parseInput, runAction } from "@/lib/dashboard/server";
+import { afterEdit, editorContext, limitOrRefuse, parseInput, runAction } from "@/lib/dashboard/server";
 import { publishSite } from "@/lib/content/publish";
 import { siteTag } from "@/lib/content/queries";
 import { forgetSiteHost } from "@/lib/tenancy/resolve";
@@ -13,6 +13,8 @@ import { forgetSiteHost } from "@/lib/tenancy/resolve";
 export async function publishSiteNow(siteId: string): Promise<ActionResult> {
   return runAction("publishSiteNow", async () => {
     const ctx = await editorContext(siteId);
+    // Each publish rebuilds the site's cached pages; nobody needs more than this.
+    await limitOrRefuse(`publish:${siteId}`, 30, 3600, "You've published many times in the last hour. Please wait a little before publishing again.");
     const snapshot = await publishSite(siteId, ctx.actor.userId);
     updateTag(siteTag(siteId));
     forgetSiteHost({ slug: snapshot.slug }); // a first publish makes the site reachable

@@ -1,6 +1,7 @@
 import { jsonResponse, readSignedRequest } from "@/lib/lms/signed-request";
 import { ProvisionConflict, provisionTeacher } from "@/lib/lms/provision";
 import { provisionSchema } from "@/lib/validation/lms";
+import { reportError } from "@/lib/monitoring/report";
 
 /**
  * POST /api/provision: the LMS creates (or re-sends) a teacher account. Signed with
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
     return jsonResponse(result, result.created ? 201 : 200);
   } catch (error) {
     if (error instanceof ProvisionConflict) return jsonResponse({ error: "conflict", message: error.message }, 409);
-    console.error("[provision] failed", error);
+    await reportError(error, { source: "lms.provision" });
     return jsonResponse({ error: "server" }, 500);
   }
 }

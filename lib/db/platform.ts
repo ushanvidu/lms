@@ -190,8 +190,8 @@ export async function updateSitePlan(siteId: string, plan: SitePlan) {
 }
 
 /**
- * Remember a signed request's nonce. False when it was seen before (a replay). Old rows are pruned
- * here now and then (every ~50th call), so the table stays small without a scheduled job.
+ * Remember a signed request's nonce. False when it was seen before (a replay). Rows older than a
+ * day are pruned by the maintenance job; the timestamp window is only 5 minutes.
  */
 export async function recordWebhookNonce(source: string, nonce: string): Promise<boolean> {
   try {
@@ -200,7 +200,6 @@ export async function recordWebhookNonce(source: string, nonce: string): Promise
     if (typeof error === "object" && error !== null && "code" in error && (error as { code: unknown }).code === "P2002") return false;
     throw error;
   }
-  if (Math.random() < 0.02) await prisma.webhookEvent.deleteMany({ where: { receivedAt: { lt: new Date(Date.now() - 24 * 3_600_000) } } });
   return true;
 }
 
@@ -261,4 +260,12 @@ export async function adminListSites(query: string, page = 0) {
 
 export async function adminUpdateSite(siteId: string, data: { status?: SiteStatus; plan?: SitePlan }) {
   return prisma.site.update({ where: { id: siteId }, data, select: { id: true, slug: true, customDomain: true, status: true, plan: true } });
+}
+
+/** Display names for audit entries (dashboard Activity page). Users are platform rows. */
+export async function userNames(ids: readonly string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(ids)].filter(Boolean);
+  if (!unique.length) return new Map();
+  const users = await prisma.user.findMany({ where: { id: { in: unique } }, select: { id: true, name: true, email: true } });
+  return new Map(users.map((u) => [u.id, u.name || u.email]));
 }

@@ -1,22 +1,25 @@
 import { findDetailSlugs, findSiteHostByDomains, findSiteHostBySlug } from "@/lib/db/platform";
 import type { DetailKind } from "@/lib/tenancy/host";
 import { alternateDomain } from "@/lib/domains/names";
-import type { SiteHostRecord } from "@/lib/tenancy/route";
+import { hostCacheTtl, type SiteHostRecord } from "@/lib/tenancy/route";
 import { TtlCache } from "@/lib/tenancy/ttl-cache";
 
 /**
  * Host -> site lookups for proxy.ts, behind an in-process LRU (docs/architecture.md §5).
  *
- * Each server instance keeps its own copy for HIT_TTL_MS, so a publish, suspension or domain
- * change reaches the proxy within that window. Page content itself is invalidated at once by
- * tag; this cache only decides rewrite / redirect / unavailable. Misses (unknown hosts, often
- * bots) are cached for a shorter time so a new site appears quickly.
+ * Each server instance keeps its own copy for HIT_TTL_MS, so a suspension or domain change
+ * reaches the proxy within that window. Page content itself is invalidated at once by tag; this
+ * cache only decides rewrite / redirect / unavailable. Misses (unknown hosts, often bots) are
+ * cached for a shorter time, and sites that aren't served yet (draft, never published) for only
+ * a few seconds: the proxy may run apart from the Server Actions (its own bundle, or its own
+ * function on Vercel), so forgetSiteHost() after a first Publish can't be relied on to reach it.
+ * (Found by the phase-8 e2e test: a site opened just before its first publish stayed 404 for 30 s.)
  * Upgrade path when traffic grows: Vercel Runtime Cache shared across instances.
  */
 
-const HIT_TTL_MS = 30_000;
-const MISS_TTL_MS = 10_000;
-const cache = new TtlCache<string, SiteHostRecord | null>(2_000);
+/** One cache per process, shared by the proxy and the app bundles when they run in the same process. */
+const shared = globalThis as typeof globalThis & { __tutorsitesHostCache?: TtlCache<string, SiteHostRecord | null> };
+const cache = (shared.__tutorsitesHostCache ??= new TtlCache<string, SiteHostRecord | null>(2_000));
 
 type Row = Awaited<ReturnType<typeof findSiteHostBySlug>>;
 
@@ -35,7 +38,7 @@ async function cached(key: string, load: () => Promise<Row>): Promise<SiteHostRe
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
   const record = toRecord(await load());
-  cache.set(key, record, record ? HIT_TTL_MS : MISS_TTL_MS);
+  cache.set(key, record, hostCacheTtl(record));
   return record;
 }
 
@@ -53,6 +56,8 @@ export function resolveSiteByDomain(domain: string): Promise<SiteHostRecord | nu
 
 type SlugIndex = { classes: Set<string>; resources: Set<string>; posts: Map<string, number>; loadedAt: number } | null;
 
+const SLUG_INDEX_TTL_MS = 30_000;
+const MISS_INDEX_TTL_MS = 10_000;
 const slugIndexes = new TtlCache<string, SlugIndex>(2_000);
 /** A slug the cached index doesn't know is re-checked against the database at most this often. */
 const RECHECK_MS = 5_000;
@@ -65,7 +70,7 @@ async function loadSlugIndex(siteSlug: string): Promise<SlugIndex> {
     posts: new Map(found.posts.map((p) => [p.slug, p.publishedAt.getTime()])),
     loadedAt: Date.now(),
   };
-  slugIndexes.set(siteSlug, index, index ? HIT_TTL_MS : MISS_TTL_MS);
+  slugIndexes.set(siteSlug, index, index ? SLUG_INDEX_TTL_MS : MISS_INDEX_TTL_MS);
   return index;
 }
 

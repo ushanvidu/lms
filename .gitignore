@@ -49,3 +49,8 @@ next-env.d.ts
 
 # Lighthouse CI output
 /.lighthouseci/
+
+# Playwright (phase 8)
+/test-results/
+/playwright-report/
+/blob-report/

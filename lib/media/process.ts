@@ -44,9 +44,20 @@ export async function processImage(input: Uint8Array, use: ImageUse): Promise<Pr
   };
 }
 
-/** Documents for the Resources section: PDF only, checked by its signature, not its name. */
+/** PDF features that run code or carry other files: past papers and notes never need them. */
+const ACTIVE_PDF = /\/(JavaScript|JS|Launch|EmbeddedFile|RichMedia|XFA|SubmitForm|ImportData)\b/;
+
+/**
+ * Documents for the Resources section: PDF only, checked by its signature (not its name) and its
+ * end-of-file marker, and refused when it contains scripts, launch actions, embedded files or
+ * forms that submit data. Best effort: names hidden inside compressed object streams aren't
+ * seen; the file is served from the storage domain, never from a teacher's site or the dashboard.
+ */
 export function checkPdf(input: Uint8Array): void {
   if (input.byteLength > MAX_UPLOAD_BYTES) throw new MediaError("That file is too large. Choose a PDF under 4 MB.");
   const head = new TextDecoder().decode(input.subarray(0, 5));
   if (head !== "%PDF-") throw new MediaError("Only PDF files can be uploaded as resources.");
+  const text = new TextDecoder("latin1").decode(input);
+  if (!text.slice(-2048).includes("%%EOF")) throw new MediaError("That PDF looks incomplete. Please save it again and re-upload.");
+  if (ACTIVE_PDF.test(text)) throw new MediaError("That PDF contains scripts, attachments or form actions. Save it as a plain PDF (Print → Save as PDF) and upload again.");
 }

@@ -546,10 +546,10 @@ Notes:
 |---|---|---|
 | Published site data (`getPublishedSite(slug)`) | `'use cache'` + `cacheLife('max')` + `cacheTag('site:'+id, 'site-slug:'+slug)`; the slug tag also covers slugs that don't exist yet | Publish → `updateTag('site:'+id)`; plan/domain/status change → same |
 | Seats overlay | `'use cache'` + `cacheLife('hours')` + `cacheTag('site:'+id+':seats')` | LMS webhook → `revalidateTag(tag, 'max')` |
-| Posts list and post pages | `'use cache'` + `cacheLife({ stale: 300, revalidate: 600, expire: 86400 })` + `cacheTag('site:'+id+':posts', 'site:'+id)`; the 10-minute revalidate lets scheduled posts appear even before the cron exists | Post save/publish → `updateTag`; cron → `revalidateTag(tag, 'max')` |
+| Posts list and post pages | `'use cache'` + `cacheLife({ stale: 300, revalidate: 600, expire: 86400 })` + `cacheTag('site:'+id+':posts', 'site:'+id)`; the 10-minute revalidate is the fallback when the job doesn't run | Post save/publish → `updateTag`; maintenance job (every 15 min) → `revalidateTag(tag, { expire: 0 })` for sites with posts that just became due |
 | Share images (`/og`, `/posts/{slug}/og`) | `'use cache'` + `cacheLife('max')` + `cacheTag('site:'+id)`; the page links them with `?v={content hash}`, and a matching `v` is served `immutable` | Publish (a new hash = a new URL) |
 | robots.txt, sitemap.xml, llms.txt | built from the cached published site; `Cache-Control: max-age=300` | Publish |
-| Host → site map (proxy) | in-process LRU, 30 s hits / 10 s misses | TTL; publish and domain actions clear the local entry. Upgrade path: Vercel Runtime Cache |
+| Host → site map (proxy) | in-process LRU, 30 s for served sites, 10 s for unknown hosts, 3 s for draft/unpublished sites (so a first Publish shows within seconds even when the proxy runs apart from the action) | TTL; publish and domain actions clear the local entry. Upgrade path: Vercel Runtime Cache |
 | Dashboard, API routes | dynamic, never cached; `noindex` | — |
 
 Server Actions use `updateTag` (read-your-writes for the teacher). Route Handlers (webhooks, cron) use `revalidateTag(tag, 'max')`, per Next 16 (the single-argument form is deprecated). On Vercel, tag invalidation is shared across instances.
@@ -685,6 +685,21 @@ PRO:   { customDomain: true,  themes: all four,                    poweredByLink
 
 **Payments.** Billing stays in the LMS (D4). `lib/payments` has a `PaymentProvider { id, upgradeUrl(site, target) }` interface; the only provider, `lmsBilling`, links to `{LMS_BASE_URL}/billing/upgrade?plan=pro&teacher={externalId}` (no link without `LMS_BASE_URL`). The LMS then sends `plan.changed`.
 
+## 9b. Hardening (as built in phase 8)
+
+| Concern | Where | What |
+|---|---|---|
+| Security headers | `lib/security/headers.ts`, set by `proxy.ts`; baseline for `/api`, `/media`, `/_next` in `next.config.ts` | CSP per host type (site / dashboard / platform): `default-src 'self'`, scripts `'self' 'unsafe-inline'` (no nonce possible with prerendered, cached pages: D56), images self + data + YouTube thumbnails + R2, frames: YouTube-nocookie and Turnstile on sites, `*.PLATFORM_DOMAIN` in the dashboard (preview), `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`. `frame-ancestors`: sites only `self` + the dashboard; dashboard and platform `'none'` (+ `X-Frame-Options: DENY`). HSTS over https (2 y + subdomains on our hosts, 1 y on custom domains), COOP `same-origin`, nosniff, strict-origin-when-cross-origin, a restrictive Permissions-Policy |
+| Input sanitisation | `lib/validation/sanitize.ts` | Every parsed input (dashboard forms, onboarding, public forms, LMS bodies, sign-up name) is cleaned before zod: control characters, bidi overrides/isolates, invisible operators and BOM removed, line separators normalised, NFC; ZWJ/ZWNJ (needed by Sinhala/Tamil) kept; `__proto__`/`constructor`/`prototype` keys dropped. Output is React-escaped; rich text is rendered from validated Tiptap JSON; JSON-LD escapes `<` |
+| Uploads | `app/api/sites/[siteId]/assets`, `lib/media/*` | Multipart only, body streamed with a hard cap (works without Content-Length), per-use type and size limits, sharp re-encode for images (EXIF/GPS dropped), PDFs must start with `%PDF-`, end with `%%EOF` and contain no active content (JavaScript, Launch, EmbeddedFile, XFA…; best effort), per-site quota 1000 files / 300 MB (D59), 120 uploads per user per hour |
+| Rate limits | `lib/db/rate-limit.ts` (Postgres fixed window) | Public forms per IP and per site; Better Auth via `customStorage` (sign-in 10/5 min, sign-up 5/h, password reset 5/h, LMS login 10/5 min, others 60/min); dashboard edits 300/5 min per user; publish 30/h per site; uploads 120/h; CSV export 30/h; site creation 5/day; domain connect/check 20/h; LMS sync 20/h |
+| Bots | `lib/security/turnstile.ts`, `components/site/islands/turnstile.tsx` | Cloudflare Turnstile on the enquiry and resource forms (no dependency: script loaded on first interaction, interaction-only widget), verified server-side with the action name; fails open and reports if Cloudflare is down (D57). Honeypot field stays. |
+| Audit log | `lib/dashboard/activity.ts`, `app/dashboard/sites/[siteId]/activity` | Every dashboard change already wrote an `AuditLog` row (phase 6/7); owners now see the latest 200 with who (and which admin, when impersonating) did what |
+| Error monitoring | `instrumentation.ts`, `lib/monitoring/report.ts` | `onRequestError` + every caught server error → one redacted JSON line on stderr, optionally POSTed to `ERROR_WEBHOOK_URL` |
+| Maintenance | `app/api/cron/maintenance`, `lib/db/maintenance.ts`, `vercel.json` | Every 15 min (Vercel Schedules, path target with `CRON_SECRET`: D60): scheduled posts, pending custom domains, pruning (rate limits, nonces, tokens, sessions, page views > 400 days: D58) |
+| Privacy | `app/platform/privacy`, `app/sites/[site]/[locale]/privacy`, `lib/legal/*` | Platform policy (en); per-site notice in en/si/ta linked from every form and footer; printable student-photo consent form per language from the Results editor |
+| TLS on a VPS | `app/api/tls/ask`, `lib/tenancy/tls.ts` | Caddy on-demand TLS asks the app which hosts may get a certificate |
+
 ## 10. Dependencies
 
 From the brief: next, react, tailwindcss, shadcn/ui, prisma/@prisma/client, zod, react-hook-form (+ @hookform/resolvers), better-auth, Tiptap, vitest, @playwright/test, axe-core.
@@ -706,6 +721,8 @@ From the brief: next, react, tailwindcss, shadcn/ui, prisma/@prisma/client, zod,
 | shadcn's own deps | radix primitives, lucide-react, class-variance-authority, clsx, tailwind-merge (dashboard only) |
 
 Installed in phase 6 (all pinned exactly, dashboard only): react-hook-form 7.93.0, @hookform/resolvers 7.0.12, @tiptap/react · starter-kit · pm · extensions 3.35.1, @dnd-kit/core 6.3.1, @dnd-kit/sortable 10.0.0, @dnd-kit/utilities 3.2.2 (dnd-kit's own helper, already a dependency of sortable), react-easy-crop 6.2.5, @aws-sdk/client-s3 3.1185.0 (loaded only by the R2 driver), radix-ui 1.8.3, lucide-react 1.88.0, class-variance-authority 0.7.1, clsx 2.1.1, tailwind-merge 3.7.3. Not added yet: `@aws-sdk/s3-request-presigner` (uploads go through our route, ≤ 4 MB after browser compression), `@tiptap/static-renderer` and `sanitize-html` (the phase-3 renderer walks the validated Tiptap JSON itself).
+
+Installed in phase 8 (dev only, pinned): @playwright/test 1.65.2, @axe-core/playwright 4.14.1. Turnstile, error reporting and the maintenance schedule use no package (`@vercel/schedules` would allow a private function target; not added).
 
 Not adding: an i18n library (own typed dictionaries), Redis (rate limits and the host cache use Postgres and the LRU), a map library (link out to Google Maps).
 

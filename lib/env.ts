@@ -60,6 +60,21 @@ export const envSchema = z
     // dns driver: where teachers point their domain. Without either, only ownership is checked.
     DOMAIN_TARGET_IPV4: optionalString.pipe(z.ipv4().optional()),
     DOMAIN_TARGET_CNAME: optionalString.pipe(z.string().regex(/^[a-z0-9.-]+$/, "a host name").optional()),
+
+    // Cloudflare Turnstile on the public forms (lib/security/turnstile.ts). Off when unset.
+    TURNSTILE_SITE_KEY: optionalString,
+    TURNSTILE_SECRET_KEY: optionalString,
+    // Turnstile on teachers' custom domains too. Only for widgets that allow any hostname
+    // (Cloudflare Enterprise); otherwise custom domains rely on the honeypot and rate limits.
+    TURNSTILE_CUSTOM_DOMAINS: z.enum(["0", "1"]).optional(),
+
+    // Contact for data requests on the platform privacy policy. Required in production.
+    SUPPORT_EMAIL: optionalString.pipe(z.email().optional()),
+
+    // Maintenance job (app/api/cron/maintenance): Vercel sends it as a Bearer token. Required in production.
+    CRON_SECRET: optionalString.pipe(z.string().min(16, "CRON_SECRET must be at least 16 characters").optional()),
+    // Error monitoring hook (lib/monitoring/report.ts): JSON POST per server error. Optional.
+    ERROR_WEBHOOK_URL: optionalString.pipe(z.url({ protocol: /^https$/ }).optional()),
   })
   .superRefine((e, ctx) => {
     if (e.STORAGE_DRIVER === "r2") {
@@ -78,8 +93,17 @@ export const envSchema = z
         if (!e[key]) ctx.addIssue({ code: "custom", path: [key], message: `${key} is required when DOMAIN_DRIVER=vercel` });
       }
     }
+    if (Boolean(e.TURNSTILE_SITE_KEY) !== Boolean(e.TURNSTILE_SECRET_KEY)) {
+      ctx.addIssue({ code: "custom", path: ["TURNSTILE_SITE_KEY"], message: "Set both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, or neither" });
+    }
     if (e.VERCEL_ENV === "production" && e.PLATFORM_DOMAIN.includes("localhost")) {
       ctx.addIssue({ code: "custom", path: ["PLATFORM_DOMAIN"], message: "PLATFORM_DOMAIN must be the real domain in production" });
+    }
+    if (e.VERCEL_ENV === "production") {
+      // The privacy policy names a contact, and scheduled posts / domain checks need the job.
+      for (const key of ["SUPPORT_EMAIL", "CRON_SECRET"] as const) {
+        if (!e[key]) ctx.addIssue({ code: "custom", path: [key], message: `${key} is required in production` });
+      }
     }
   });
 

@@ -4,6 +4,7 @@ import { formatPhone } from "@/lib/content/links";
 import { Section, SectionHeader } from "@/components/site/ui/section";
 import { ButtonLink } from "@/components/site/ui/button";
 import { EnquiryForm } from "@/components/site/islands/enquiry-form";
+import { siteTurnstileKey } from "@/lib/security/turnstile";
 import { IconMail, IconPhone, IconStar, IconWhatsApp } from "@/components/site/icons";
 
 export const SOCIAL_LABELS: Record<string, string> = {
@@ -75,6 +76,7 @@ export function ContactSection({ ctx }: { ctx: SiteContext }) {
         <EnquiryForm
           siteId={ctx.site.id}
           locale={ctx.locale}
+          turnstileSiteKey={siteTurnstileKey(ctx.site)}
           classes={ctx.classes.map((c) => ({ id: c.id, label: `${pick(c.gradeOrBatch)} · ${t(`class.type.${c.type}`)} · ${t(`class.mode.${c.mode}`)}` }))}
           labels={{
             title: t("form.title"),
@@ -87,10 +89,13 @@ export function ContactSection({ ctx }: { ctx: SiteContext }) {
             optional: t("form.optional"),
             submit: t("form.submit"),
             sending: t("form.sending"),
+            checking: t("form.checking"),
             privacy: t("form.privacy"),
+            privacyLink: t("form.privacyLink"),
+            privacyHref: ctx.href("/privacy"),
             success: t("form.success"),
             honeypot: t("form.honeypot"),
-            errors: { name: t("form.error.name"), phone: t("form.error.phone"), message: t("form.error.message"), rate: t("form.error.rate"), server: t("form.error.server") },
+            errors: { name: t("form.error.name"), phone: t("form.error.phone"), message: t("form.error.message"), rate: t("form.error.rate"), verify: t("form.error.verify"), server: t("form.error.server") },
           }}
         />
       </div>

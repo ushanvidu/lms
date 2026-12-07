@@ -13,3 +13,6 @@ export const isImageUse = (v: unknown): v is ImageUse => typeof v === "string" &
 
 /** Request body limit (Vercel functions accept 4.5 MB): the browser crops and shrinks first. */
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+
+/** Per-site storage quota (phase 8, D59). Optimised images are ~100–400 KB, so this is generous. */
+export const SITE_QUOTA = { files: 1000, bytes: 300 * 1024 * 1024 } as const;

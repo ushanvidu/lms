@@ -19,6 +19,11 @@ export default function PlatformHome() {
           Sign in
         </a>
       </div>
+      <p className="text-sm text-neutral-500">
+        <a href="/privacy" className="underline underline-offset-4">
+          Privacy policy
+        </a>
+      </p>
     </main>
   );
 }

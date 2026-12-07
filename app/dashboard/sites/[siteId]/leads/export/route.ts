@@ -3,12 +3,14 @@ import { forSite } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/db/site-content";
 import { pickText } from "@/lib/dashboard/form-values";
 import { toCsv } from "@/lib/dashboard/csv";
+import { consumeRateLimit } from "@/lib/db/rate-limit";
 
 /** Enquiries as CSV (all statuses), newest first. Members of the site only. */
 export async function GET(_request: Request, { params }: RouteContext<"/dashboard/sites/[siteId]/leads/export">) {
   const { siteId } = await params;
   const actor = /^[a-z0-9]{8,64}$/i.test(siteId) ? await siteAccess(siteId, ANY_SITE_ROLE) : null;
   if (!actor) return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
+  if (!(await consumeRateLimit(`export:${actor.userId}`, 30, 3600))) return new Response("Too many exports in the last hour. Please try again later.", { status: 429, headers: { "cache-control": "no-store" } });
   const db = forSite(siteId);
   const [site, leads, classes, resources] = await Promise.all([
     db.site.findUnique({ where: { id: siteId }, select: { slug: true } }),

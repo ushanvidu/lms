@@ -7,6 +7,7 @@ import { SiteShell } from "@/components/site/chrome/site-shell";
 import { DetailLayout } from "@/components/site/chrome/detail-layout";
 import { gateOpen, ResourceActionLink, resourceAction } from "@/components/site/sections/resources";
 import { ResourceGate } from "@/components/site/islands/resource-gate";
+import { siteTurnstileKey } from "@/lib/security/turnstile";
 import { Tag } from "@/components/site/ui/tag";
 import { JsonLd } from "@/components/site/json-ld";
 import { buildMetadata } from "@/lib/seo/metadata";
@@ -59,6 +60,7 @@ export default async function ResourcePage({ params }: PageProps<"/sites/[site]/
               siteId={ctx.data.site.id}
               resourceId={resource.id}
               locale={ctx.locale}
+              turnstileSiteKey={siteTurnstileKey(ctx.site)}
               labels={{
                 title: t("gate.title"),
                 lede: t("gate.lede"),
@@ -66,11 +68,14 @@ export default async function ResourcePage({ params }: PageProps<"/sites/[site]/
                 phone: t("form.phone"),
                 submit: t("gate.submit"),
                 sending: t("form.sending"),
+                checking: t("form.checking"),
                 ready: t("gate.ready"),
                 download: t("cta.download"),
                 privacy: t("gate.privacy"),
+                privacyLink: t("form.privacyLink"),
+                privacyHref: ctx.href("/privacy"),
                 honeypot: t("form.honeypot"),
-                errors: { name: t("form.error.name"), phone: t("form.error.phone"), rate: t("form.error.rate"), server: t("form.error.server") },
+                errors: { name: t("form.error.name"), phone: t("form.error.phone"), rate: t("form.error.rate"), verify: t("form.error.verify"), server: t("form.error.server") },
               }}
             />
           ) : (

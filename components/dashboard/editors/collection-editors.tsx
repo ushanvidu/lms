@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { CONSENT_CHECKBOX } from "@/lib/legal/consent-labels";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { FileTextIcon, Loader2Icon, PlusIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import type { z } from "zod";
@@ -223,7 +224,7 @@ function ResultForm({ siteId, id, values, photoUrl, onDone }: { siteId: string; 
         <TextField name="rank" label="Rank number" inputMode="numeric" />
       </div>
       <ImageField siteId={siteId} name="photoAssetId" use="result" label="Student photo (optional)" initialUrl={photoUrl} />
-      <CheckboxField name="consentGiven" label="The student (or a parent) agreed to show this result and photo on my site." hint="Without this, the photo is never shown." />
+      <CheckboxField name="consentGiven" label={CONSENT_CHECKBOX.result} hint={CONSENT_CHECKBOX.resultHint} />
     </EditorForm>
   );
 }
@@ -269,7 +270,7 @@ function TestimonialForm({ siteId, id, values, onDone }: { siteId: string; id: s
         <TextField name="batch" label="Batch (optional)" placeholder="2025 A/L" />
         <TextField name="result" label="Result (optional)" placeholder="A · Z 2.41" />
       </div>
-      <CheckboxField name="consentGiven" label="They agreed to have this shown on my site." hint="Testimonials without permission stay hidden." />
+      <CheckboxField name="consentGiven" label={CONSENT_CHECKBOX.testimonial} hint={CONSENT_CHECKBOX.testimonialHint} />
     </EditorForm>
   );
 }

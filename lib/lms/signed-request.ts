@@ -1,6 +1,8 @@
 import { recordWebhookNonce } from "@/lib/db/platform";
 import { env } from "@/lib/env";
 import { verifyLmsRequest } from "@/lib/lms/signature";
+import { readBodyLimited } from "@/lib/http/body";
+import { sanitizeInput } from "@/lib/validation/sanitize";
 
 const MAX_BODY = 256 * 1024;
 
@@ -13,10 +15,10 @@ export function jsonResponse(body: unknown, status = 200): Response {
  * nonce that may be used once. Returns the parsed JSON body, or the error response to send.
  */
 export async function readSignedRequest(request: Request, source: "provision" | "lms-webhook"): Promise<{ ok: true; body: unknown } | { ok: false; response: Response }> {
-  const length = Number(request.headers.get("content-length") ?? 0);
-  if (length > MAX_BODY) return { ok: false, response: jsonResponse({ error: "payload_too_large" }, 413) };
-  const raw = await request.text();
-  if (raw.length > MAX_BODY) return { ok: false, response: jsonResponse({ error: "payload_too_large" }, 413) };
+  // Unsigned requests are rejected before any database work, so they need no rate limit of their own.
+  const bytes = await readBodyLimited(request, MAX_BODY);
+  if (!bytes) return { ok: false, response: jsonResponse({ error: "payload_too_large" }, 413) };
+  const raw = new TextDecoder().decode(bytes);
 
   const check = verifyLmsRequest(request.headers, raw, env().LMS_HMAC_SECRET, Math.floor(Date.now() / 1000));
   if (!check.ok) {
@@ -27,7 +29,8 @@ export async function readSignedRequest(request: Request, source: "provision" | 
   if (!(await recordWebhookNonce(source, check.nonce))) return { ok: false, response: jsonResponse({ error: "replayed" }, 409) };
 
   try {
-    return { ok: true, body: JSON.parse(raw) as unknown };
+    // The signature covers the raw bytes; the parsed body is sanitised like every other input.
+    return { ok: true, body: sanitizeInput(JSON.parse(raw) as unknown) };
   } catch {
     return { ok: false, response: jsonResponse({ error: "invalid_json" }, 400) };
   }

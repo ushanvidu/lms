@@ -86,7 +86,7 @@ describe("gated resources", () => {
 
     const snapshot = await db.siteSnapshot.create({ data: { siteId, version: 1, data: {} }, select: { id: true } });
     await db.site.update({ where: { id: siteId }, data: { publishedSnapshotId: snapshot.id } });
-    expect(await findGatedResource(siteId, gated.id)).toEqual({ plan: "PRO", url: "https://example.com/paper.pdf", assetKey: null });
+    expect(await findGatedResource(siteId, gated.id)).toEqual({ plan: "PRO", url: "https://example.com/paper.pdf", assetKey: null, onCustomDomain: false });
     expect(await findGatedResource(siteId, open.id)).toBeNull();
 
     await createDownloadLead({ siteId, resourceId: gated.id, locale: "en", name: "Sample Parent", phone: "+94770000000" });

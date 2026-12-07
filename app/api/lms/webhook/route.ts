@@ -1,6 +1,7 @@
 import { jsonResponse, readSignedRequest } from "@/lib/lms/signed-request";
 import { applyWebhookEvents } from "@/lib/lms/webhook";
 import { webhookSchema } from "@/lib/validation/lms";
+import { reportError } from "@/lib/monitoring/report";
 
 /**
  * POST /api/lms/webhook: class seat/status updates, class removals and plan changes from the LMS,
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
   try {
     return jsonResponse({ results: await applyWebhookEvents(parsed.data.events) });
   } catch (error) {
-    console.error("[lms-webhook] failed", error);
+    await reportError(error, { source: "lms.webhook" });
     return jsonResponse({ error: "server" }, 500);
   }
 }

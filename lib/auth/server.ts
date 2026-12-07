@@ -6,6 +6,8 @@ import { prisma } from "@/lib/db/client";
 import { env, platformOrigins } from "@/lib/env";
 import { PLATFORM_ROLES } from "@/lib/auth/roles";
 import { lmsLogin } from "@/lib/auth/lms-login-plugin";
+import { consumeRateLimitDetailed } from "@/lib/db/rate-limit";
+import { cleanText } from "@/lib/validation/sanitize";
 
 const e = env();
 const origins = platformOrigins(e.PLATFORM_DOMAIN);
@@ -36,7 +38,29 @@ export const auth = betterAuth({
     expiresIn: 60 * 60 * 24 * 30, // 30 days
     updateAge: 60 * 60 * 24, // refresh daily
   },
-  rateLimit: { enabled: true, window: 60, max: 30 },
+  // Per IP, shared by every instance (Postgres, lib/db/rate-limit.ts). Tighter on the endpoints
+  // that guess or create things.
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 60,
+    customRules: {
+      "/sign-in/email": { window: 300, max: 10 },
+      "/sign-up/email": { window: 3600, max: 5 },
+      "/lms-login": { window: 300, max: 10 },
+      "/request-password-reset": { window: 3600, max: 5 },
+      "/get-session": false,
+    },
+    customStorage: { consume: (key, rule) => consumeRateLimitDetailed(`auth:${key}`, rule.max, rule.window) },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        // Names show up in the dashboard and audit log: same sanitising as every other input.
+        before: async (user) => ({ data: { ...user, name: cleanText(user.name).trim().slice(0, 120) } }),
+      },
+    },
+  },
   plugins: [
     admin({ defaultRole: PLATFORM_ROLES.USER, adminRoles: [PLATFORM_ROLES.SUPER_ADMIN] }),
     lmsLogin(),

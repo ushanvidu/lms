@@ -121,6 +121,7 @@ export const COPY = {
   // site chrome
   "faq.open": { en: "Show answer", si: "පිළිතුර බලන්න", ta: "பதிலைக் காட்டு" },
   "footer.poweredBy": { en: "Powered by Tecla Laboratories", si: "Tecla Laboratories මගින් බලගැන්වේ", ta: "Tecla Laboratories வழங்கும் சேவை" },
+  "footer.privacy": { en: "Privacy", si: "රහස්‍යතාව", ta: "தனியுரிமை" },
   "footer.rights": { en: "© {year} {name}. All rights reserved.", si: "© {year} {name}. සියලු හිමිකම් ඇවිරිණි.", ta: "© {year} {name}. அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை." },
   "demo.notice": {
     en: "Demo site: every person, result and contact detail here is fictional.",
@@ -211,6 +212,13 @@ export const COPY = {
     si: "යම් දෝෂයක් සිදු විය. කරුණාකර නැවත උත්සාහ කරන්න, නැතහොත් WhatsApp හරහා පණිවිඩයක් එවන්න.",
     ta: "ஏதோ தவறு நடந்தது. மீண்டும் முயற்சிக்கவும், அல்லது WhatsApp இல் செய்தி அனுப்புங்கள்.",
   },
+  "form.checking": { en: "Checking…", si: "පරීක්ෂා කරමින්…", ta: "சரிபார்க்கிறது…" },
+  "form.error.verify": {
+    en: "We couldn't check that you're a person. Please reload the page and try again, or message us on WhatsApp.",
+    si: "ඔබ පුද්ගලයෙකු බව තහවුරු කළ නොහැකි විය. කරුණාකර පිටුව නැවත පූරණය කර උත්සාහ කරන්න, නැතහොත් WhatsApp හරහා පණිවිඩයක් එවන්න.",
+    ta: "நீங்கள் ஒரு நபர் என்பதைச் சரிபார்க்க முடியவில்லை. பக்கத்தை மீண்டும் ஏற்றி முயற்சிக்கவும், அல்லது WhatsApp இல் செய்தி அனுப்புங்கள்.",
+  },
+  "form.privacyLink": { en: "Privacy notice", si: "රහස්‍යතා දැනුම්දීම", ta: "தனியுரிமை அறிவிப்பு" },
   "form.honeypot": { en: "Leave this field empty", si: "මෙම කොටුව හිස්ව තබන්න", ta: "இந்தப் புலத்தை காலியாக விடவும்" },
 
   // class browser + timetable + details

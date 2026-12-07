@@ -8,6 +8,9 @@ import { postsTag, seatsTag } from "@/lib/content/queries";
 import { writeAudit } from "@/lib/db/site-content";
 import { forSite, type Prisma, type TenantDb } from "@/lib/db/tenant";
 import { errorResult, fieldErrorsOf, type ActionResult } from "@/lib/dashboard/action-result";
+import { sanitizeInput } from "@/lib/validation/sanitize";
+import { consumeRateLimit } from "@/lib/db/rate-limit";
+import { reportError } from "@/lib/monitoring/report";
 export { slugify, uniqueSlug } from "@/lib/dashboard/slug";
 
 
@@ -39,14 +42,21 @@ export class InputError extends Error {
 export async function editorContext(siteId: unknown, roles: readonly MemberRole[] = ANY_SITE_ROLE): Promise<EditorContext> {
   if (typeof siteId !== "string" || !SITE_ID.test(siteId)) throw new InputError(errorResult("Unknown site"));
   const actor = await requireSiteAccess(siteId, roles);
+  // A person saves a form every few seconds at most; this only stops scripts.
+  await limitOrRefuse(`edit:${actor.userId}`, 300, 300);
   const db = forSite(siteId);
   const settings = await db.siteSettings.findFirst({ select: { defaultLocale: true } });
   return { siteId, actor, db, defaultLocale: settings?.defaultLocale ?? "en" };
 }
 
+/** Rate limit for dashboard actions: over the limit, the action answers with a friendly error. */
+export async function limitOrRefuse(key: string, max: number, windowSeconds: number, message = "You're doing that very often. Please wait a few minutes and try again."): Promise<void> {
+  if (!(await consumeRateLimit(key, max, windowSeconds))) throw new InputError(errorResult(message));
+}
+
 /** Field errors keyed by React Hook Form paths ("name.en", "schedule.0.end"). */
 export function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
-  const parsed = schema.safeParse(input);
+  const parsed = schema.safeParse(sanitizeInput(input));
   if (!parsed.success) throw new InputError(errorResult("Please check the highlighted fields.", fieldErrorsOf(parsed.error)));
   return parsed.data;
 }
@@ -58,7 +68,7 @@ export async function runAction(name: string, body: () => Promise<ActionResult>)
   } catch (error) {
     if (error instanceof InputError) return error.result;
     unstable_rethrow(error); // notFound()/redirect() from requireSiteAccess keep propagating
-    console.error(`[dashboard] ${name} failed`, error);
+    await reportError(error, { source: `action.${name}` });
     return errorResult("Something went wrong. Please try again.");
   }
 }

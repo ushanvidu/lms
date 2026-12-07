@@ -13,6 +13,7 @@ import { writeAudit } from "@/lib/db/site-content";
 import { forSite } from "@/lib/db/tenant";
 import { errorResult, okResult, type ActionResult } from "@/lib/dashboard/action-result";
 import { forgetSiteHost } from "@/lib/tenancy/resolve";
+import { reportError } from "@/lib/monitoring/report";
 
 /**
  * Super-admin console actions. Each one checks the platform role itself: an impersonated session
@@ -33,7 +34,7 @@ async function guard(name: string, body: () => Promise<ActionResult>): Promise<A
     return await body();
   } catch (error) {
     unstable_rethrow(error);
-    console.error(`[admin] ${name} failed`, error);
+    await reportError(error, { source: `admin.${name}` });
     return errorResult(error instanceof Error && error.message === "Super-admin only" ? "Only super-admins can do this." : "Something went wrong. Please try again.");
   }
 }
@@ -91,7 +92,7 @@ export async function stopImpersonating(): Promise<ActionResult> {
     await auth.api.stopImpersonating({ headers: await headers() });
     return okResult();
   } catch (error) {
-    console.error("[admin] stopImpersonating failed", error);
+    await reportError(error, { source: "admin.stopImpersonating" });
     return errorResult("Couldn't stop impersonating. Sign out instead.");
   }
 }

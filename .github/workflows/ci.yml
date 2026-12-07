@@ -1,5 +1,6 @@
 # Lint, typecheck, unit + database tests, production build, then the phase-5 budgets
-# (Lighthouse CI on the seeded demo sites, and the public-page JS budget).
+# (Lighthouse CI on the seeded demo sites, and the public-page JS budget), then the phase-8
+# end-to-end suite (Playwright + axe) on its own build for localhost:3100.
 name: CI
 
 on:
@@ -70,4 +71,18 @@ jobs:
         with:
           name: lighthouse
           path: .lighthouseci/reports
+          if-no-files-found: ignore
+
+      - name: Stop the budget server
+        run: pkill -f "next start" || pkill -f next-server || true
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests (Playwright + axe)
+        run: npm run e2e
+      - name: Keep the Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright
+          path: test-results
           if-no-files-found: ignore

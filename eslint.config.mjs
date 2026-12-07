@@ -17,11 +17,12 @@ const eslintConfig = defineConfig([
   ]),
   {
     // Tenant isolation: the raw Prisma client is reachable only through forSite (lib/db/tenant.ts),
-    // reviewed platform queries (lib/db/platform.ts), the rate limiter, the auth adapter, the seed
-    // and the isolation test. Everything else, including the rest of lib/db, uses forSite.
+    // reviewed platform queries (lib/db/platform.ts), the rate limiter, the maintenance job's
+    // queries, the auth adapter, the seed and the database tests (Vitest db + Playwright helpers).
+    // Everything else, including the rest of lib/db, uses forSite.
     // See docs/architecture.md §7.
     files: ["**/*.{ts,tsx,mts}"],
-    ignores: ["lib/db/client.ts", "lib/db/tenant.ts", "lib/db/platform.ts", "lib/db/rate-limit.ts", "lib/auth/server.ts", "prisma/**", "tests/db/**"],
+    ignores: ["lib/db/client.ts", "lib/db/tenant.ts", "lib/db/platform.ts", "lib/db/rate-limit.ts", "lib/db/maintenance.ts", "lib/auth/server.ts", "prisma/**", "tests/db/**"],
     rules: {
       "no-restricted-imports": [
         "error",

@@ -94,3 +94,15 @@ export function decideSiteRoute(req: SiteRequest, site: SiteHostRecord | null, p
   }
   return { action: "rewrite", pathname: sitePath(encodeSiteParam(site.slug, req.via === "path"), req.pathname) };
 }
+
+// ---------------------------------------------------------------- proxy host cache (resolve.ts)
+
+const HIT_TTL_MS = 30_000;
+const MISS_TTL_MS = 10_000;
+const UNSERVED_TTL_MS = 3_000;
+
+/** How long the proxy may reuse a host lookup: served sites 30 s, unknown hosts 10 s, draft or unpublished sites 3 s. */
+export function hostCacheTtl(record: SiteHostRecord | null): number {
+  if (!record) return MISS_TTL_MS;
+  return record.published && record.status !== "DRAFT" ? HIT_TTL_MS : UNSERVED_TTL_MS;
+}

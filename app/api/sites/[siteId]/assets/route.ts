@@ -4,6 +4,11 @@ import { createAsset } from "@/lib/db/assets";
 import { writeAudit } from "@/lib/db/site-content";
 import { env, platformOrigins } from "@/lib/env";
 import { checkPdf, isImageUse, MAX_UPLOAD_BYTES, MediaError, processImage } from "@/lib/media/process";
+import { SITE_QUOTA } from "@/lib/media/uses";
+import { assetUsage } from "@/lib/db/assets";
+import { consumeRateLimit } from "@/lib/db/rate-limit";
+import { readBodyLimited } from "@/lib/http/body";
+import { reportError } from "@/lib/monitoring/report";
 import { storage } from "@/lib/storage/provider";
 import { assetUrl } from "@/lib/storage/url";
 
@@ -22,12 +27,18 @@ export async function POST(request: Request, { params }: RouteContext<"/api/site
   if (request.headers.get("origin") !== platformOrigins(env().PLATFORM_DOMAIN).app) return json({ error: "Forbidden" }, 403);
   const actor = await siteAccess(siteId, ANY_SITE_ROLE);
   if (!actor) return json({ error: "Not found" }, 404);
-  const length = Number(request.headers.get("content-length") ?? 0);
-  if (length > MAX_UPLOAD_BYTES + 64 * 1024) return json({ error: "That file is too large (4 MB at most)." }, 413);
+  if (!(await consumeRateLimit(`upload:${actor.userId}`, 120, 3600))) return json({ error: "Too many uploads in the last hour. Please try again later." }, 429);
+  const usage = await assetUsage(siteId);
+  if (usage.files >= SITE_QUOTA.files || usage.bytes >= SITE_QUOTA.bytes) return json({ error: "Your site's storage is full. Delete photos or files you no longer use, or contact support." }, 413);
 
+  // The limit holds even without a Content-Length (chunked bodies): reading stops past it.
+  const contentType = request.headers.get("content-type") ?? "";
+  if (!contentType.startsWith("multipart/form-data")) return json({ error: "Upload failed. Please try again." }, 400);
+  const body = await readBodyLimited(request, MAX_UPLOAD_BYTES + 64 * 1024);
+  if (!body) return json({ error: "That file is too large (4 MB at most)." }, 413);
   let form: FormData;
   try {
-    form = await request.formData();
+    form = await new Response(body, { headers: { "content-type": contentType } }).formData();
   } catch {
     return json({ error: "Upload failed. Please try again." }, 400);
   }
@@ -54,7 +65,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/site
     return json({ id: asset.id, url: assetUrl(key), width: image.width, height: image.height, blurDataUrl: image.blurDataUrl, size: asset.size });
   } catch (error) {
     if (error instanceof MediaError) return json({ error: error.message }, 422);
-    console.error("[assets] upload failed", error);
+    await reportError(error, { source: "upload", extra: { siteId } });
     return json({ error: "Upload failed. Please try again." }, 500);
   }
 }

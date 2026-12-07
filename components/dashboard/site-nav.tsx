@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3Icon,
+  HistoryIcon,
   BookOpenIcon,
   FileTextIcon,
   GlobeIcon,
@@ -61,6 +62,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
       { href: "/seo", label: "Search (SEO)", icon: SearchIcon },
       { href: "/texts", label: "Site texts", icon: TypeIcon },
       { href: "/domain", label: "Custom domain", icon: GlobeIcon, ownerOnly: true },
+      { href: "/activity", label: "Activity", icon: HistoryIcon, ownerOnly: true },
     ],
   },
 ];

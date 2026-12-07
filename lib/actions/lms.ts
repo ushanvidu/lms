@@ -1,6 +1,6 @@
 "use server";
 
-import { afterEdit, editorContext, runAction } from "@/lib/dashboard/server";
+import { afterEdit, editorContext, limitOrRefuse, runAction } from "@/lib/dashboard/server";
 import { errorResult, okResult, type ActionResult } from "@/lib/dashboard/action-result";
 import { applyLmsClasses, fetchLmsClasses } from "@/lib/lms/sync";
 
@@ -8,6 +8,7 @@ import { applyLmsClasses, fetchLmsClasses } from "@/lib/lms/sync";
 export async function syncClassesFromLms(siteId: string): Promise<ActionResult> {
   return runAction("syncClassesFromLms", async () => {
     const ctx = await editorContext(siteId);
+    await limitOrRefuse(`lms-sync:${siteId}`, 20, 3600);
     const site = await ctx.db.site.findUnique({ where: { id: siteId }, select: { externalId: true } });
     if (!site?.externalId) return errorResult("This site isn't linked to an LMS account.");
     const classes = await fetchLmsClasses(site.externalId);

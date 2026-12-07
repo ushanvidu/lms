@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { BASELINE_HEADERS } from "./lib/security/headers";
 
 type RemotePattern = Exclude<NonNullable<NonNullable<NextConfig["images"]>["remotePatterns"]>[number], URL>;
 
@@ -26,6 +27,11 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "i.ytimg.com", pathname: "/vi/**" },
       ...r2Pattern(),
     ],
+  },
+  // Pages get their security headers from proxy.ts (per host); these paths skip the proxy.
+  async headers() {
+    const baseline = Object.entries(BASELINE_HEADERS).map(([key, value]) => ({ key, value }));
+    return ["/api/:path*", "/media/:path*", "/_next/:path*"].map((source) => ({ source, headers: baseline }));
   },
   // The share-image routes draw text with these fonts (lib/og/fonts.ts); bundle them.
   outputFileTracingIncludes: {

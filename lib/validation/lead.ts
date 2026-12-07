@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LOCALES } from "@/lib/i18n/locales";
 import { lkPhoneSchema } from "@/lib/validation/common";
+import { cleanText } from "@/lib/validation/sanitize";
 import type { EnquiryField, GateField } from "@/lib/validation/lead-form";
 
 /** Public enquiry form (contact section). Error codes map to localised copy in the form. */
@@ -27,8 +28,16 @@ export { HONEYPOT_FIELD, type EnquiryField, type EnquiryState, type FormValues, 
 
 /** The honeypot input's name. Real people never see it; bots fill it in. */
 
+/** Text fields only (a File where text is expected counts as missing), sanitised. */
+function formFields(form: FormData, keys: readonly string[]): Record<string, string | undefined> {
+  return Object.fromEntries(keys.map((k) => {
+    const v = form.get(k);
+    return [k, typeof v === "string" ? cleanText(v) : undefined];
+  }));
+}
+
 export function parseEnquiry(form: FormData): { ok: true; data: EnquiryInput } | { ok: false; fields: EnquiryField[] } {
-  const raw = Object.fromEntries(["siteId", "locale", "name", "phone", "classId", "message"].map((k) => [k, form.get(k) ?? undefined]));
+  const raw = formFields(form, ["siteId", "locale", "name", "phone", "classId", "message"]);
   const parsed = enquirySchema.safeParse(raw);
   if (parsed.success) return { ok: true, data: parsed.data };
   const fields = new Set<EnquiryField>();
@@ -50,7 +59,7 @@ export const resourceRequestSchema = z.object({
 export type ResourceRequestInput = z.infer<typeof resourceRequestSchema>;
 
 export function parseResourceRequest(form: FormData): { ok: true; data: ResourceRequestInput } | { ok: false; fields: GateField[] } {
-  const raw = Object.fromEntries(["siteId", "resourceId", "locale", "name", "phone"].map((k) => [k, form.get(k) ?? undefined]));
+  const raw = formFields(form, ["siteId", "resourceId", "locale", "name", "phone"]);
   const parsed = resourceRequestSchema.safeParse(raw);
   if (parsed.success) return { ok: true, data: parsed.data };
   const fields = new Set<GateField>();

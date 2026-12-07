@@ -29,6 +29,9 @@ export function SiteFooter({ ctx, platformUrl }: { ctx: SiteContext; platformUrl
             ) : null}
           </address>
           <p className="m-0">{t("footer.rights", { year, name: ctx.teacherName })}</p>
+          <a href={ctx.href("/privacy")} className="underline-offset-4 hover:underline">
+            {t("footer.privacy")}
+          </a>
           {PLANS[data.site.plan].poweredByLink ? (
             <a href={platformUrl} className="underline-offset-4 hover:underline">
               {t("footer.poweredBy")}

@@ -12,6 +12,10 @@ import { isSuperAdmin } from "@/lib/auth/roles";
 import { LOCALES } from "@/lib/i18n/locales";
 import { slugSchema, type Localized } from "@/lib/validation/common";
 import { cleanLocalized, onboardingSchema } from "@/lib/validation/dashboard";
+import { sanitizeInput } from "@/lib/validation/sanitize";
+import { consumeRateLimit } from "@/lib/db/rate-limit";
+import { writeAudit } from "@/lib/db/site-content";
+import { reportError } from "@/lib/monitoring/report";
 import { z } from "zod";
 
 /**
@@ -35,7 +39,8 @@ export async function checkSlug(slug: string): Promise<SlugCheck> {
 export async function createSite(input: unknown): Promise<ActionResult> {
   try {
     const session = await requireSession();
-    const parsed = onboardingSchema.safeParse(input);
+    if (!(await consumeRateLimit(`create-site:${session.user.id}`, 5, 86_400))) return errorResult("You've created several sites today. Please try again tomorrow, or contact support.");
+    const parsed = onboardingSchema.safeParse(sanitizeInput(input));
     if (!parsed.success) return errorResult("Please check the highlighted fields.", fieldErrorsOf(parsed.error));
     const v = parsed.data;
 
@@ -68,6 +73,7 @@ export async function createSite(input: unknown): Promise<ActionResult> {
       },
       profile: { name, headline: draftHeadline(subjects, v.levels, town, locales), bio: {} },
     });
+    await writeAudit(site.id, { actorId: session.user.id, action: "site.create", entity: "Site", entityId: site.id, diff: { slug: v.slug, preset: v.preset } });
     return okResult("Your site is ready.", site.id);
   } catch (error) {
     unstable_rethrow(error);
@@ -75,7 +81,7 @@ export async function createSite(input: unknown): Promise<ActionResult> {
     if (typeof error === "object" && error !== null && "code" in error && (error as { code: unknown }).code === "P2002") {
       return errorResult("That address is taken.", { slug: "Already taken. Try adding your town or subject." });
     }
-    console.error("[onboarding] createSite failed", error);
+    await reportError(error, { source: "action.createSite" });
     return errorResult("Something went wrong. Please try again.");
   }
 }

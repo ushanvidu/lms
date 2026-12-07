@@ -1,14 +1,16 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
-import { classifyHost, matchDetailPath, matchPathFallback, normalizeHost, siteNotFoundPath, sitePath } from "@/lib/tenancy/host";
+import { classifyHost, type HostKind, matchDetailPath, matchPathFallback, normalizeHost, siteNotFoundPath, sitePath } from "@/lib/tenancy/host";
 import { decideSiteRoute, type SiteHostRecord, type SiteRequest, type SiteRouteDecision } from "@/lib/tenancy/route";
 import { hasDetailSlug, resolveSiteByDomain, resolveSiteBySlug } from "@/lib/tenancy/resolve";
 import { unavailableResponse } from "@/lib/tenancy/unavailable";
-import { devPagesEnabled, env, pathFallbackEnabled, platformOrigins } from "@/lib/env";
+import { devPagesEnabled, env, pathFallbackEnabled, platformOrigins, platformProtocol, type Env } from "@/lib/env";
 import { PREVIEW_COOKIE, verifyPreview } from "@/lib/preview/token";
 import { getSessionCookie } from "better-auth/cookies";
 import { colomboDay, countablePageView } from "@/lib/analytics/page-view";
 import { recordPageView } from "@/lib/db/platform";
 import { dashboardSignInRedirect } from "@/lib/auth/guard";
+import { securityHeaders, type Surface } from "@/lib/security/headers";
+import { reportError } from "@/lib/monitoring/report";
 
 /**
  * Host-based routing (docs/architecture.md §1).
@@ -26,13 +28,39 @@ import { dashboardSignInRedirect } from "@/lib/auth/guard";
  * `X-Robots-Tag: noindex` (pages also carry the robots meta tag); /robots.txt, /sitemap.xml
  * and /llms.txt of a site host go to that site's route handlers (lib/tenancy/host.ts sitePath).
  *
+ * Every response also gets the security headers of its surface (lib/security/headers.ts):
+ * CSP, HSTS, nosniff, referrer and permissions policies, framing rules.
+ *
  * The decision itself is pure (lib/tenancy/route.ts); this file only does I/O.
  */
 export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const e = env();
+  const host = classifyHost(request.headers.get("host"), e.PLATFORM_DOMAIN);
+  const response = await route(request, event, e, host);
+  const surface: Surface = host.kind === "app" ? "dashboard" : host.kind === "subdomain" || host.kind === "custom" || isPathFallback(host, request) ? "site" : "platform";
+  for (const [name, value] of Object.entries(securityHeaders(surface, securityOptions(e, host.kind === "custom")))) {
+    if (!response.headers.has(name)) response.headers.set(name, value);
+  }
+  return response;
+}
+
+function isPathFallback(host: HostKind, request: NextRequest): boolean {
+  return (host.kind === "platform" || host.kind === "preview") && matchPathFallback(request.nextUrl.pathname) !== null;
+}
+
+function securityOptions(e: Env, customDomain: boolean) {
+  return {
+    platformDomain: e.PLATFORM_DOMAIN,
+    dev: e.NODE_ENV === "development",
+    https: platformProtocol(e.PLATFORM_DOMAIN) === "https",
+    assetOrigin: e.R2_PUBLIC_URL,
+    turnstile: Boolean(e.TURNSTILE_SITE_KEY),
+    customDomain,
+  };
+}
+
+async function route(request: NextRequest, event: NextFetchEvent, e: Env, host: HostKind): Promise<Response> {
   const { PLATFORM_DOMAIN } = e;
-  const rawHost = request.headers.get("host");
-  const host = classifyHost(rawHost, PLATFORM_DOMAIN);
   const url = request.nextUrl.clone();
   const path = url.pathname === "/" ? "" : url.pathname;
   const base = { search: url.search, method: request.method };
@@ -96,14 +124,14 @@ function countView(event: NextFetchEvent, request: NextRequest, slug: string, de
   if (decision.action !== "rewrite" || decision.notFound) return;
   const path = countablePageView(request.method, request.nextUrl.pathname, request.headers);
   if (!path) return;
-  event.waitUntil(recordPageView(slug, colomboDay(new Date()), path).catch((error: unknown) => console.error("[proxy] page view not counted", error instanceof Error ? error.message : error)));
+  event.waitUntil(recordPageView(slug, colomboDay(new Date()), path).catch((error: unknown) => reportError(error, { source: "proxy.pageView" })));
 }
 
 async function lookup(load: () => Promise<SiteHostRecord | null>): Promise<SiteHostRecord | null | typeof LOOKUP_FAILED> {
   try {
     return await load();
   } catch (error) {
-    console.error("[proxy] site lookup failed", error instanceof Error ? error.message : error);
+    await reportError(error, { source: "proxy.lookup" });
     return LOOKUP_FAILED;
   }
 }
@@ -127,7 +155,7 @@ async function checkDetail(decision: SiteRouteDecision, site: SiteHostRecord | n
   try {
     if (await hasDetailSlug(site.slug, detail.kind, detail.slug)) return decision;
   } catch (error) {
-    console.error("[proxy] slug lookup failed", error instanceof Error ? error.message : error);
+    await reportError(error, { source: "proxy.slugLookup" });
     return decision;
   }
   return { action: "rewrite", pathname: siteNotFoundPath(decision.pathname), notFound: true };

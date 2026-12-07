@@ -15,3 +15,9 @@ export async function findAsset(siteId: string, id: string) {
 export async function listImageAssets(siteId: string, take = 60) {
   return forSite(siteId).asset.findMany({ where: { mime: { startsWith: "image/" } }, orderBy: { createdAt: "desc" }, take, select: assetSelect });
 }
+
+/** Storage used by a site: files and bytes (upload quota, app/api/sites/[siteId]/assets). */
+export async function assetUsage(siteId: string): Promise<{ files: number; bytes: number }> {
+  const r = await forSite(siteId).asset.aggregate({ _count: { _all: true }, _sum: { size: true } });
+  return { files: r._count._all, bytes: r._sum.size ?? 0 };
+}

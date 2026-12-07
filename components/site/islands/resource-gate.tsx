@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useId } from "react";
+import { useActionState, useEffect, useId } from "react";
 import { requestResource } from "@/lib/actions/enquiry";
-import { HONEYPOT_FIELD, type GateField, type GateState } from "@/lib/validation/lead-form";
+import { HONEYPOT_FIELD, type GateField, type GateState, type FormMessageError } from "@/lib/validation/lead-form";
 import { buttonClasses } from "@/components/site/ui/button";
+import { useTurnstile } from "@/components/site/islands/turnstile";
 
 export type GateLabels = {
   title: string;
@@ -12,19 +13,28 @@ export type GateLabels = {
   phone: string;
   submit: string;
   sending: string;
+  /** Submit label while the Turnstile check runs. */
+  checking: string;
   ready: string;
   download: string;
   privacy: string;
+  privacyLink: string;
+  privacyHref: string;
   honeypot: string;
-  errors: Record<GateField | "rate" | "server", string>;
+  errors: Record<GateField | FormMessageError, string>;
 };
 
 const field = "tp-border tp-transition mt-1.5 block min-h-12 w-full rounded-control border-line-strong bg-surface px-3.5 text-body text-ink placeholder:text-muted focus-visible:border-ink";
 
 /** "Get it free": name + phone, then the download link (Pro sites, gated resources). */
-export function ResourceGate({ siteId, resourceId, locale, labels }: { siteId: string; resourceId: string; locale: string; labels: GateLabels }) {
+export function ResourceGate({ siteId, resourceId, locale, labels, turnstileSiteKey }: { siteId: string; resourceId: string; locale: string; labels: GateLabels; turnstileSiteKey: string | null }) {
   const [state, action, pending] = useActionState<GateState, FormData>(requestResource, { status: "idle" });
   const id = useId();
+  const { container: turnstileBox, waiting, start: startTurnstile, reset } = useTurnstile(turnstileSiteKey, "resource");
+  // Each answer used up the token; fetch a new one for the next try.
+  useEffect(() => {
+    if (state.status !== "idle") reset();
+  }, [state, reset]);
   const typed = state.status === "error" ? (state.values ?? {}) : {};
   const invalid = (f: GateField) => state.status === "error" && state.fields.includes(f);
   const a11y = (f: GateField) => ({ "aria-invalid": invalid(f) || undefined, "aria-describedby": invalid(f) ? `${id}-${f}-error` : undefined });
@@ -47,7 +57,7 @@ export function ResourceGate({ siteId, resourceId, locale, labels }: { siteId: s
   }
 
   return (
-    <form id="get" action={action} className="tp-border flex w-full flex-col gap-4 rounded-card border-line bg-surface p-6 sm:p-8" noValidate>
+    <form id="get" action={action} onFocus={startTurnstile} onPointerDown={startTurnstile} className="tp-border flex w-full flex-col gap-4 rounded-card border-line bg-surface p-6 sm:p-8" noValidate>
       <div>
         <h2 className="tp-heading m-0 text-h3">{labels.title}</h2>
         <p className="m-0 mt-1 text-small text-muted">{labels.lede}</p>
@@ -73,15 +83,21 @@ export function ResourceGate({ siteId, resourceId, locale, labels }: { siteId: s
           {err("phone")}
         </label>
       </div>
-      {state.status === "error" && (state.error === "rate" || state.error === "server") ? (
+      <div ref={turnstileBox} />
+      {state.status === "error" && state.error !== "invalid" ? (
         <p role="alert" className="m-0 text-small font-semibold">
           {labels.errors[state.error]}
         </p>
       ) : null}
-      <button type="submit" disabled={pending} className={buttonClasses("accent", "md", "w-full sm:w-auto")}>
-        {pending ? labels.sending : labels.submit}
+      <button type="submit" disabled={pending || waiting} className={buttonClasses("accent", "md", "w-full sm:w-auto")}>
+        {pending ? labels.sending : waiting ? labels.checking : labels.submit}
       </button>
-      <p className="m-0 text-small text-muted">{labels.privacy}</p>
+      <p className="m-0 text-small text-muted">
+        {labels.privacy}{" "}
+        <a href={labels.privacyHref} className="underline underline-offset-2">
+          {labels.privacyLink}
+        </a>
+      </p>
     </form>
   );
 }

@@ -7,6 +7,8 @@ import { siteTag } from "@/lib/content/queries";
 import { connectDomain, disconnectDomain, DomainActionError, refreshDomain } from "@/lib/domains/service";
 import { env } from "@/lib/env";
 import { customDomainSchema } from "@/lib/validation/domain";
+import { consumeRateLimit } from "@/lib/db/rate-limit";
+import { reportError } from "@/lib/monitoring/report";
 
 /** Custom-domain actions for the dashboard. Only site owners (and super-admins) manage domains. */
 
@@ -14,9 +16,14 @@ export type DomainFormState = { status: "idle" | "ok" | "error"; message: string
 
 const siteIdSchema = z.string().min(8).max(64);
 
-function failure(error: unknown): DomainFormState {
+/** Connect and check call DNS or the Vercel API: 20 per site per hour is plenty for a person. */
+async function limited(siteId: string): Promise<DomainFormState | null> {
+  return (await consumeRateLimit(`domain:${siteId}`, 20, 3600)) ? null : { status: "error", message: "Too many checks in the last hour. DNS changes take time; please try again later." };
+}
+
+async function failure(error: unknown): Promise<DomainFormState> {
   if (error instanceof DomainActionError) return { status: "error", message: error.message };
-  console.error("[domains] action failed", error);
+  await reportError(error, { source: "action.domain" });
   return { status: "error", message: "Something went wrong. Please try again." };
 }
 
@@ -32,26 +39,30 @@ export async function connectDomainAction(_prev: DomainFormState, form: FormData
   const actor = await requireSiteAccess(siteId, ["OWNER"]);
   const parsed = customDomainSchema(env().PLATFORM_DOMAIN).safeParse(String(form.get("domain") ?? ""));
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Enter a valid domain" };
+  const refused = await limited(siteId);
+  if (refused) return refused;
   try {
     const status = await connectDomain(siteId, parsed.data, actor);
     updateTag(siteTag(siteId));
     refresh(); // re-render the dashboard page with the new state
     return { status: "ok", message: STATUS_MESSAGE[status] };
   } catch (error) {
-    return failure(error);
+    return await failure(error);
   }
 }
 
 export async function checkDomainAction(_prev: DomainFormState, form: FormData): Promise<DomainFormState> {
   const siteId = siteIdSchema.parse(form.get("siteId"));
   const actor = await requireSiteAccess(siteId, ["OWNER"]);
+  const refused = await limited(siteId);
+  if (refused) return refused;
   try {
     const status = await refreshDomain(siteId, actor);
     updateTag(siteTag(siteId));
     refresh(); // re-render the dashboard page with the new state
     return { status: "ok", message: status === "VERIFIED" ? STATUS_MESSAGE.VERIFIED : "Not ready yet. DNS changes can take up to a few hours; check again later." };
   } catch (error) {
-    return failure(error);
+    return await failure(error);
   }
 }
 
@@ -64,6 +75,6 @@ export async function disconnectDomainAction(_prev: DomainFormState, form: FormD
     refresh(); // re-render the dashboard page with the new state
     return { status: "ok", message: "Domain removed. Your site is back on its free address." };
   } catch (error) {
-    return failure(error);
+    return await failure(error);
   }
 }

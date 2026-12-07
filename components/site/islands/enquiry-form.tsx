@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useId } from "react";
+import { useActionState, useEffect, useId } from "react";
 import { submitEnquiry } from "@/lib/actions/enquiry";
-import { HONEYPOT_FIELD, type EnquiryField, type EnquiryState } from "@/lib/validation/lead-form";
+import { HONEYPOT_FIELD, type EnquiryField, type EnquiryState, type FormMessageError } from "@/lib/validation/lead-form";
 import { buttonClasses } from "@/components/site/ui/button";
+import { useTurnstile } from "@/components/site/islands/turnstile";
 import { cn } from "@/components/site/cn";
 
 export type EnquiryLabels = {
@@ -17,17 +18,26 @@ export type EnquiryLabels = {
   optional: string;
   submit: string;
   sending: string;
+  /** Submit label while the Turnstile check runs. */
+  checking: string;
   privacy: string;
+  privacyLink: string;
+  privacyHref: string;
   success: string;
   honeypot: string;
-  errors: Record<EnquiryField | "rate" | "server", string>;
+  errors: Record<EnquiryField | FormMessageError, string>;
 };
 
 const field = "tp-border tp-transition mt-1.5 block w-full rounded-control border-line-strong bg-surface px-3.5 text-body text-ink placeholder:text-muted focus-visible:border-ink";
 
-export function EnquiryForm({ siteId, locale, classes, labels }: { siteId: string; locale: string; classes: { id: string; label: string }[]; labels: EnquiryLabels }) {
+export function EnquiryForm({ siteId, locale, classes, labels, turnstileSiteKey }: { siteId: string; locale: string; classes: { id: string; label: string }[]; labels: EnquiryLabels; turnstileSiteKey: string | null }) {
   const [state, action, pending] = useActionState<EnquiryState, FormData>(submitEnquiry, { status: "idle" });
   const id = useId();
+  const { container: turnstileBox, waiting, start: startTurnstile, reset } = useTurnstile(turnstileSiteKey, "enquiry");
+  // Each answer used up the token; fetch a new one for the next try.
+  useEffect(() => {
+    if (state.status !== "idle") reset();
+  }, [state, reset]);
   const typed = state.status === "error" ? (state.values ?? {}) : {};
   const invalid = (f: EnquiryField) => state.status === "error" && state.fields.includes(f);
   const err = (f: EnquiryField) =>
@@ -47,7 +57,7 @@ export function EnquiryForm({ siteId, locale, classes, labels }: { siteId: strin
   }
 
   return (
-    <form action={action} className="tp-border flex flex-col gap-4 rounded-card border-line bg-surface p-6 sm:p-8" noValidate>
+    <form action={action} onFocus={startTurnstile} onPointerDown={startTurnstile} className="tp-border flex flex-col gap-4 rounded-card border-line bg-surface p-6 sm:p-8" noValidate>
       <div>
         <h3 className="tp-heading m-0 text-h3">{labels.title}</h3>
         <p className="m-0 mt-1 text-small text-muted">{labels.lede}</p>
@@ -91,15 +101,21 @@ export function EnquiryForm({ siteId, locale, classes, labels }: { siteId: strin
         <textarea name="message" rows={3} maxLength={1000} defaultValue={typed.message} className={cn(field, "rounded-[min(var(--tp-radius-control),1rem)] py-3")} {...a11y("message")} />
         {err("message")}
       </label>
-      {state.status === "error" && (state.error === "rate" || state.error === "server") ? (
+      <div ref={turnstileBox} />
+      {state.status === "error" && state.error !== "invalid" ? (
         <p role="alert" className="m-0 text-small font-semibold">
           {labels.errors[state.error]}
         </p>
       ) : null}
-      <button type="submit" disabled={pending} className={buttonClasses("accent", "md", "w-full")}>
-        {pending ? labels.sending : labels.submit}
+      <button type="submit" disabled={pending || waiting} className={buttonClasses("accent", "md", "w-full")}>
+        {pending ? labels.sending : waiting ? labels.checking : labels.submit}
       </button>
-      <p className="m-0 text-small text-muted">{labels.privacy}</p>
+      <p className="m-0 text-small text-muted">
+        {labels.privacy}{" "}
+        <a href={labels.privacyHref} className="underline underline-offset-2">
+          {labels.privacyLink}
+        </a>
+      </p>
     </form>
   );
 }

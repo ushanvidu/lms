@@ -71,8 +71,8 @@ app/
   sites/[site]/
     robots.txt/route.ts  sitemap.xml/route.ts  llms.txt/route.ts
     [locale]/
-      layout.tsx  page.tsx  not-found.tsx  opengraph-image.tsx
-      posts/[slug]/  classes/[slug]/  resources/[slug]/
+      layout.tsx  page.tsx  not-found.tsx  og/route.ts (share image)
+      posts/[slug]/ (+ og/route.ts)  classes/[slug]/  resources/[slug]/
   api/
     auth/[...all]/route.ts        Better Auth
     provision/route.ts            HMAC, called by the LMS
@@ -536,7 +536,8 @@ Notes:
 | Published site data (`getPublishedSite(slug)`) | `'use cache'` + `cacheLife('max')` + `cacheTag('site:'+id, 'site-slug:'+slug)`; the slug tag also covers slugs that don't exist yet | Publish → `updateTag('site:'+id)`; plan/domain/status change → same |
 | Seats overlay | `'use cache'` + `cacheLife('hours')` + `cacheTag('site:'+id+':seats')` | LMS webhook → `revalidateTag(tag, 'max')` |
 | Posts list and post pages | `'use cache'` + `cacheLife({ stale: 300, revalidate: 600, expire: 86400 })` + `cacheTag('site:'+id+':posts', 'site:'+id)`; the 10-minute revalidate lets scheduled posts appear even before the cron exists | Post save/publish → `updateTag`; cron → `revalidateTag(tag, 'max')` |
-| OG images, sitemap, llms.txt | cached and tagged `site:{id}` | Publish |
+| Share images (`/og`, `/posts/{slug}/og`) | `'use cache'` + `cacheLife('max')` + `cacheTag('site:'+id)`; the page links them with `?v={content hash}`, and a matching `v` is served `immutable` | Publish (a new hash = a new URL) |
+| robots.txt, sitemap.xml, llms.txt | built from the cached published site; `Cache-Control: max-age=300` | Publish |
 | Host → site map (proxy) | in-process LRU, 30 s hits / 10 s misses | TTL; publish and domain actions clear the local entry. Upgrade path: Vercel Runtime Cache |
 | Dashboard, API routes | dynamic, never cached; `noindex` | — |
 
@@ -594,6 +595,16 @@ Internal gallery (noindex) showing every component in every preset, all colourwa
 - **Enrol**: LMS enrol URL when `LMS_BASE_URL` (or the class's `enrollUrl`) exists, else WhatsApp with a prefilled message, else `#contact`. The LMS login link is hidden without `LMS_BASE_URL`. Gated resources show "Request on WhatsApp" until phase 7.
 - **Rich text**: `lib/rich-text/render.tsx` renders Tiptap JSON with a node/mark whitelist and safe links (http(s), mailto, tel). No HTML string is ever injected, so `@tiptap/static-renderer` and `sanitize-html` are not needed for now.
 
+## 6c. SEO and sharing (as built in phase 5)
+
+- **Metadata** (`lib/seo/metadata.ts`, `buildMetadata`): every page's `generateMetadata` builds title, description (≤ 160 chars), canonical, hreflang alternates + `x-default` (only with 2+ locales; detail pages only list locales their title exists in), Open Graph (`en_LK`/`si_LK`/`ta_LK`) and a Twitter card. Title templates are copy keys (`seo.title.*`), e.g. "{subject} {level} Classes in {town} | {name}"; the teacher's `seoTitle`/`seoDescription` win when set.
+- **Canonical address**: the VERIFIED custom domain, else `{slug}.PLATFORM_DOMAIN` (`canonicalSiteOrigin`, from the live `Site` row, not the snapshot). The `/s/{slug}` mirror and demo sites are `noindex, nofollow`; dashboard, preview hosts and proxy 404s also send `X-Robots-Tag`.
+- **JSON-LD** (`lib/seo/jsonld.ts`): one `@graph` per page: Person, EducationalOrganization + LocalBusiness (NAP from `lib/seo/nap.ts`, the same helper as the footer `<address>`), WebSite, WebPage; on the home page ItemList of Course (3+ classes), Event (start dates on or after the publish date), VideoObject, FAQPage; on detail pages Course / Article + BreadcrumbList. No ratings or reviews.
+- **Files per host** (route handlers, because the file conventions only work at the app root): `robots.txt` (sitemap line only when indexable), `sitemap.xml` (404 when not indexable; per-locale entries with alternates and images), `llms.txt` (Markdown summary). Platform host: `/s/` disallowed; preview hosts: disallow all.
+- **Share images**: drawn with sharp (libvips + Pango + HarfBuzz) from bundled OFL fonts in `assets/og-fonts/`, because next/og (satori) mis-shapes Sinhala. `lib/og/model.ts` (pure card model) → `render.ts` (SVG background + Pango text + optional photo, JPEG 1200×630) → `cached.ts`.
+- **Unknown detail slugs**: the proxy checks `/classes|posts|resources/{slug}` against a per-site slug index (`hasDetailSlug`, 5 s recheck for misses) and rewrites unknown ones to the site's 404, so they answer a real 404 instead of a streamed 200 + `noindex`.
+- **Budgets**: `lighthouserc.cjs` (mobile, simulated 4G, 4× CPU): SEO/Accessibility/Best Practices ≥ 95, LCP ≤ 2.5 s, CLS ≤ 0.1, TBT ≤ 200 ms (lab proxy for INP), scripts ≤ 160 KB. `scripts/js-budget.mjs`: our own JS ≤ 30 KB gzip per page, total ≤ 160 KB. Both run in `.github/workflows/ci.yml`.
+
 ## 7. Tenant isolation
 
 As built in phase 4:
@@ -641,7 +652,8 @@ From the brief: next, react, tailwindcss, shadcn/ui, prisma/@prisma/client, zod,
 | `@dnd-kit/core`, `@dnd-kit/sortable` | drag-to-reorder sections and lists in the dashboard |
 | `react-easy-crop` | image crop in the uploader |
 | `@axe-core/playwright` | axe checks in Playwright |
-| `@lhci/cli` | Lighthouse CI budgets in CI |
+| `@lhci/cli` | Lighthouse CI budgets in CI (added phase 5, pinned 0.16.1) |
+| `sharp` | share images with correct Sinhala/Tamil shaping (approved phase 5, pinned 0.35.6; already a Next.js optional dependency) |
 | shadcn's own deps | radix primitives, lucide-react, class-variance-authority, clsx, tailwind-merge (dashboard only) |
 
 Not adding: an i18n library (own typed dictionaries), Redis (rate limits and the host cache use Postgres and the LRU), a map library (link out to Google Maps).

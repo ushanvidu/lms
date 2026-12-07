@@ -1,0 +1,73 @@
+# Lint, typecheck, unit + database tests, production build, then the phase-5 budgets
+# (Lighthouse CI on the seeded demo sites, and the public-page JS budget).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: tutorsites
+          POSTGRES_PASSWORD: tutorsites
+          POSTGRES_DB: tutorsites
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tutorsites"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      # Same values as .env.example: a throwaway database and fictional demo accounts.
+      PLATFORM_DOMAIN: localhost:3000
+      DATABASE_URL: postgresql://tutorsites:tutorsites@localhost:5434/tutorsites
+      DIRECT_URL: postgresql://tutorsites:tutorsites@localhost:5434/tutorsites
+      BETTER_AUTH_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+      STORAGE_DRIVER: local
+      LMS_DRIVER: mock
+      DOMAIN_DRIVER: dns
+      SEED_DEMO_PASSWORD: demo-password-123
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npm run db:seed
+
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:db
+
+      - run: npm run build
+      - name: Start the production server
+        run: |
+          npm start > next.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs -o /dev/null http://localhost:3000/ && exit 0; sleep 1; done
+          cat next.log; exit 1
+      - name: Public-page JavaScript budget
+        run: npm run budget:js
+      - name: Lighthouse CI (mobile, 4G)
+        run: npm run lhci
+      - name: Keep the Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse
+          path: .lighthouseci/reports
+          if-no-files-found: ignore

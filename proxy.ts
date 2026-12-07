@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { classifyHost, matchPathFallback, normalizeHost, sitePath } from "@/lib/tenancy/host";
+import { classifyHost, matchDetailPath, matchPathFallback, normalizeHost, siteNotFoundPath, sitePath } from "@/lib/tenancy/host";
 import { decideSiteRoute, type SiteHostRecord, type SiteRequest, type SiteRouteDecision } from "@/lib/tenancy/route";
-import { resolveSiteByDomain, resolveSiteBySlug } from "@/lib/tenancy/resolve";
+import { hasDetailSlug, resolveSiteByDomain, resolveSiteBySlug } from "@/lib/tenancy/resolve";
 import { unavailableResponse } from "@/lib/tenancy/unavailable";
 import { devPagesEnabled, env, pathFallbackEnabled, platformOrigins } from "@/lib/env";
 
@@ -14,6 +14,11 @@ import { devPagesEnabled, env, pathFallbackEnabled, platformOrigins } from "@/li
  *   {slug}. host     -> the site, or a 301 to its verified custom domain
  *   custom domain    -> the site when the domain is VERIFIED (www/apex twin 301s to it)
  *   suspended site   -> neutral 503 page; unknown or unpublished -> branded 404
+ *   unknown /posts|classes|resources/{slug} -> the site's own 404 with a real 404 status
+ *
+ * Search engines: the dashboard, preview hosts, the /s/{slug} mirror and every 404 get
+ * `X-Robots-Tag: noindex` (pages also carry the robots meta tag); /robots.txt, /sitemap.xml
+ * and /llms.txt of a site host go to that site's route handlers (lib/tenancy/host.ts sitePath).
  *
  * The decision itself is pure (lib/tenancy/route.ts); this file only does I/O.
  */
@@ -33,16 +38,18 @@ export async function proxy(request: NextRequest) {
       if (fallback) {
         const enabled = host.kind === "preview" || pathFallbackEnabled(e);
         const site = await lookup(() => resolveSiteBySlug(fallback.slug));
-        return respond(url, decide({ ...base, via: "path", host: "", pathname: fallback.rest, pathFallbackEnabled: enabled }, site, PLATFORM_DOMAIN));
+        const decision = await checkDetail(decide({ ...base, via: "path", host: "", pathname: fallback.rest, pathFallbackEnabled: enabled }, site, PLATFORM_DOMAIN), site, fallback.rest);
+        // The mirror only exists for previews and dev; the real address is the one to index.
+        return respond(url, decision, { noindex: true });
       }
       // Internal tools (/dev/themes) live outside the three product roots.
       if (host.kind === "platform" && (url.pathname === "/dev" || url.pathname.startsWith("/dev/")) && devPagesEnabled(e)) return NextResponse.next();
       url.pathname = `/platform${path}`;
-      return NextResponse.rewrite(url);
+      return NextResponse.rewrite(url, host.kind === "preview" ? NOINDEX : undefined);
     }
     case "app":
       url.pathname = `/dashboard${path}`;
-      return NextResponse.rewrite(url);
+      return NextResponse.rewrite(url, NOINDEX);
     case "www":
       return NextResponse.redirect(new URL(`${url.pathname}${url.search}`, platformOrigins(PLATFORM_DOMAIN).marketing), 308);
     case "subdomain": {
@@ -51,13 +58,13 @@ export async function proxy(request: NextRequest) {
         // Database trouble: let the (cached) page render rather than take every site down.
         return respond(url, { action: "rewrite", pathname: sitePath(host.slug, url.pathname) });
       }
-      return respond(url, decide({ ...base, via: "subdomain", host: host.slug, pathname: url.pathname }, site, PLATFORM_DOMAIN));
+      return respond(url, await checkDetail(decide({ ...base, via: "subdomain", host: host.slug, pathname: url.pathname }, site, PLATFORM_DOMAIN), site, url.pathname));
     }
     case "custom": {
       const domain = normalizeHost(host.domain);
       const site = await lookup(() => resolveSiteByDomain(domain));
       if (site === LOOKUP_FAILED) return unavailableResponse();
-      return respond(url, decide({ ...base, via: "custom", host: domain, pathname: url.pathname }, site, PLATFORM_DOMAIN));
+      return respond(url, await checkDetail(decide({ ...base, via: "custom", host: domain, pathname: url.pathname }, site, PLATFORM_DOMAIN), site, url.pathname));
     }
     case "invalid":
       return respond(url, { action: "not-found" });
@@ -80,11 +87,30 @@ function decide(req: SiteRequest, site: SiteHostRecord | null | typeof LOOKUP_FA
   return decideSiteRoute(req, site, platformDomain);
 }
 
-function respond(url: URL, decision: SiteRouteDecision): Response {
+const NOINDEX = { headers: { "x-robots-tag": "noindex, nofollow" } };
+
+/**
+ * Unknown /posts|classes|resources/{slug}: rewrite to the site's own 404 now, while the status
+ * can still be 404. If the slug lookup fails, let the page decide (it 404s with noindex).
+ */
+async function checkDetail(decision: SiteRouteDecision, site: SiteHostRecord | null | typeof LOOKUP_FAILED, pathname: string): Promise<SiteRouteDecision> {
+  if (decision.action !== "rewrite" || !site || site === LOOKUP_FAILED) return decision;
+  const detail = matchDetailPath(pathname);
+  if (!detail) return decision;
+  try {
+    if (await hasDetailSlug(site.slug, detail.kind, detail.slug)) return decision;
+  } catch (error) {
+    console.error("[proxy] slug lookup failed", error instanceof Error ? error.message : error);
+    return decision;
+  }
+  return { action: "rewrite", pathname: siteNotFoundPath(decision.pathname), notFound: true };
+}
+
+function respond(url: URL, decision: SiteRouteDecision, opts: { noindex?: boolean } = {}): Response {
   switch (decision.action) {
     case "rewrite":
       url.pathname = decision.pathname;
-      return NextResponse.rewrite(url);
+      return NextResponse.rewrite(url, opts.noindex || decision.notFound ? NOINDEX : undefined);
     case "redirect":
       return NextResponse.redirect(decision.location, decision.status);
     case "unavailable":
@@ -92,7 +118,7 @@ function respond(url: URL, decision: SiteRouteDecision): Response {
     case "not-found":
       // No route matches: Next renders the branded global 404 (app/global-not-found.tsx).
       url.pathname = "/_unknown-host";
-      return NextResponse.rewrite(url);
+      return NextResponse.rewrite(url, NOINDEX);
   }
 }
 

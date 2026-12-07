@@ -2,6 +2,7 @@ import type { SiteContext } from "@/lib/content/site-context";
 import { SECTION_ANCHOR } from "@/lib/content/site-context";
 import { Section, SectionHeader } from "@/components/site/ui/section";
 import { VideoLite } from "@/components/site/islands/video-lite";
+import { youtubeThumb } from "@/components/site/video-thumb";
 import { IconCheckBadge } from "@/components/site/icons";
 
 export function AboutSection({ ctx }: { ctx: SiteContext }) {
@@ -26,7 +27,12 @@ export function AboutSection({ ctx }: { ctx: SiteContext }) {
         </div>
         {p.introVideoId ? (
           <div className="flex flex-col gap-3">
-            <VideoLite youtubeId={p.introVideoId} title={t("about.introVideo", { name })} playLabel={t("video.play", { title: t("about.introVideo", { name }) })} />
+            <VideoLite
+              youtubeId={p.introVideoId}
+              title={t("about.introVideo", { name })}
+              playLabel={t("video.play", { title: t("about.introVideo", { name }) })}
+              thumb={youtubeThumb(p.introVideoId, "(min-width: 1024px) 40vw, 100vw")}
+            />
           </div>
         ) : null}
       </div>

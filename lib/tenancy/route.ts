@@ -25,7 +25,8 @@ export type SiteHostRecord = {
 };
 
 export type SiteRouteDecision =
-  | { action: "rewrite"; pathname: string }
+  /** notFound: the rewrite renders the site's own 404 page (proxy.ts, unknown detail slugs). */
+  | { action: "rewrite"; pathname: string; notFound?: boolean }
   | { action: "redirect"; location: string; status: 301 | 308 }
   | { action: "unavailable" }
   | { action: "not-found" };

@@ -7,6 +7,7 @@ import { localizedSchema, type Localized } from "@/lib/validation/common";
 import type { TiptapDoc } from "@/lib/rich-text/doc";
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
 import { parseSiteParam } from "@/lib/tenancy/host";
+import type { DomainStatus } from "@/lib/generated/prisma/enums";
 
 /**
  * Cached reads for public sites (docs/architecture.md §5). Tags:
@@ -22,7 +23,19 @@ export const siteSlugTag = (slug: string) => `site-slug:${slug}`;
 export const seatsTag = (siteId: string) => `site:${siteId}:seats`;
 export const postsTag = (siteId: string) => `site:${siteId}:posts`;
 
-export type PublishedSite = { id: string; slug: string; data: SnapshotData };
+/**
+ * customDomain/domainStatus come from the Site row, not the snapshot, so the canonical address
+ * changes as soon as a domain is verified (domain actions call updateTag(`site:${id}`)).
+ */
+export type PublishedSite = {
+  id: string;
+  slug: string;
+  data: SnapshotData;
+  /** Snapshot version, for cache-busting URLs such as the share image. */
+  version: number;
+  customDomain: string | null;
+  domainStatus: DomainStatus;
+};
 
 /** The published snapshot of an ACTIVE site, or null (unknown, unpublished, draft or suspended). */
 export async function getPublishedSite(slug: string): Promise<PublishedSite | null> {
@@ -41,7 +54,7 @@ export async function getPublishedSite(slug: string): Promise<PublishedSite | nu
     console.error(`[sites] snapshot of ${slug} has an unknown version; republish the site`);
     return null;
   }
-  return { id: row.id, slug: row.slug, data };
+  return { id: row.id, slug: row.slug, data, version: row.publishedSnapshot.version, customDomain: row.customDomain, domainStatus: row.domainStatus };
 }
 
 export async function getLiveClassState(siteId: string): Promise<LiveClassState[]> {

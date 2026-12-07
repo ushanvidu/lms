@@ -2,6 +2,7 @@ import type { SiteContext } from "@/lib/content/site-context";
 import { SECTION_ANCHOR } from "@/lib/content/site-context";
 import { Section, SectionHeader } from "@/components/site/ui/section";
 import { VideoLite } from "@/components/site/islands/video-lite";
+import { youtubeThumb } from "@/components/site/video-thumb";
 
 export function VideosSection({ ctx }: { ctx: SiteContext }) {
   const { t, pick } = ctx;
@@ -14,7 +15,7 @@ export function VideosSection({ ctx }: { ctx: SiteContext }) {
             const title = pick(v.title);
             return (
               <li key={v.id} className="flex flex-col gap-3">
-                <VideoLite youtubeId={v.youtubeId} title={title} playLabel={t("video.play", { title })} />
+                <VideoLite youtubeId={v.youtubeId} title={title} playLabel={t("video.play", { title })} thumb={youtubeThumb(v.youtubeId, "(min-width: 768px) 33vw, 100vw")} />
                 <h3 className="m-0 text-body font-semibold">{title}</h3>
                 {v.description ? <p className="m-0 text-small text-muted">{pick(v.description)}</p> : null}
               </li>

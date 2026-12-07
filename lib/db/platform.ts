@@ -57,7 +57,7 @@ export async function findSiteHostByDomains(domains: string[]) {
 export async function findPublishedSiteBySlug(slug: string) {
   return prisma.site.findUnique({
     where: { slug },
-    select: { id: true, slug: true, status: true, publishedSnapshot: { select: { data: true, version: true } } },
+    select: { id: true, slug: true, status: true, customDomain: true, domainStatus: true, publishedSnapshot: { select: { data: true, version: true } } },
   });
 }
 
@@ -91,4 +91,29 @@ export async function setSiteDomain(
   data: { customDomain: string | null; domainStatus: DomainStatus; domainVerifiedAt?: Date | null; domainCheckedAt?: Date | null },
 ) {
   return prisma.site.update({ where: { id: siteId }, data, select: { slug: true, customDomain: true, domainStatus: true } });
+}
+
+/**
+ * Detail-page slugs of a published site, for proxy.ts to answer unknown ones with a real 404
+ * before the page starts streaming (docs: loading.md "Status codes"). Classes and resources come
+ * from the published snapshot (what the pages render); posts are live rows with their publish
+ * time, so scheduled posts appear on time.
+ */
+export async function findDetailSlugs(siteSlug: string): Promise<{ classes: string[]; resources: string[]; posts: { slug: string; publishedAt: Date }[] } | null> {
+  const [snapshot] = await prisma.$queryRaw<{ id: string; classes: string[] | null; resources: string[] | null }[]>`
+    SELECT s."id",
+           jsonb_path_query_array(ss."data", '$.classes[*].slug') AS "classes",
+           jsonb_path_query_array(ss."data", '$.resources[*].slug') AS "resources"
+    FROM "Site" s JOIN "SiteSnapshot" ss ON ss."id" = s."publishedSnapshotId"
+    WHERE s."slug" = ${siteSlug}`;
+  if (!snapshot) return null;
+  const posts = await prisma.post.findMany({
+    where: { siteId: snapshot.id, status: { in: ["PUBLISHED", "SCHEDULED"] }, publishedAt: { not: null } },
+    select: { slug: true, publishedAt: true },
+  });
+  return {
+    classes: snapshot.classes ?? [],
+    resources: snapshot.resources ?? [],
+    posts: posts.flatMap((p) => (p.publishedAt ? [{ slug: p.slug, publishedAt: p.publishedAt }] : [])),
+  };
 }

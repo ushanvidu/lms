@@ -256,6 +256,37 @@ export const COPY = {
     ta: "இணைப்பு பழையதாகவோ தவறாகவோ இருக்கலாம். வகுப்புகள், நேர அட்டவணை மற்றும் தொடர்பு விவரங்கள் முகப்புப் பக்கத்தில் உள்ளன.",
   },
   "notFound.home": { en: "Go to the home page", si: "මුල් පිටුවට යන්න", ta: "முகப்புப் பக்கத்திற்குச் செல்லவும்" },
+
+  // search results and share previews (lib/seo). {subject} {level} {town} {name} are filled in;
+  // a teacher's own SEO title/description (dashboard) replaces the home templates entirely.
+  "seo.title.home": { en: "{subject} {level} Classes in {town} | {name}", si: "{town} {subject} {level} පන්ති | {name}", ta: "{town} இல் {subject} {level} வகுப்புகள் | {name}" },
+  "seo.title.homeNoTown": { en: "{subject} {level} Classes | {name}", si: "{subject} {level} පන්ති | {name}", ta: "{subject} {level} வகுப்புகள் | {name}" },
+  "seo.description.home": {
+    en: "{subject} {level} classes in {town} with {name}. Timetable, fees, results and free resources. Enquire on WhatsApp.",
+    si: "{town} {subject} {level} පන්ති, {name} සමඟ. කාලසටහන, ගාස්තු, ප්‍රතිඵල සහ නොමිලේ සම්පත්. WhatsApp හරහා විමසන්න.",
+    ta: "{town} இல் {name} உடன் {subject} {level} வகுப்புகள். நேர அட்டவணை, கட்டணம், பெறுபேறுகள், இலவச வளங்கள். WhatsApp இல் தொடர்பு கொள்ளுங்கள்.",
+  },
+  "seo.title.class": { en: "{subject} {batch} ({type}) | {name}", si: "{subject} {batch} ({type}) | {name}", ta: "{subject} {batch} ({type}) | {name}" },
+  "seo.description.class": {
+    en: "{subject} {batch}, {type}, {mode}. Schedule: {schedule}. Enquire or enrol with {name}.",
+    si: "{subject} {batch}, {type}, {mode}. කාලසටහන: {schedule}. {name} සමඟ විමසන්න හෝ ලියාපදිංචි වන්න.",
+    ta: "{subject} {batch}, {type}, {mode}. நேர அட்டவணை: {schedule}. {name} உடன் தொடர்பு கொள்ளுங்கள் அல்லது சேருங்கள்.",
+  },
+  "seo.title.page": { en: "{title} | {name}", si: "{title} | {name}", ta: "{title} | {name}" },
+  "seo.courseDescription": { en: "{subject} {batch}: {type} class, {mode}.", si: "{subject} {batch}: {type} පන්තිය, {mode}.", ta: "{subject} {batch}: {type} வகுப்பு, {mode}." },
+  "seo.firstClass": { en: "{subject} {batch}: first class", si: "{subject} {batch}: පළමු පන්තිය", ta: "{subject} {batch}: முதல் வகுப்பு" },
+  "seo.home": { en: "Home", si: "මුල් පිටුව", ta: "முகப்பு" },
+
+  // exam levels (SiteSettings.levels); unknown codes are shown as typed
+  "level.GRADE_1_5": { en: "Primary", si: "ප්‍රාථමික", ta: "ஆரம்பப் பிரிவு" },
+  "level.GRADE_4": { en: "Grade 4", si: "4 ශ්‍රේණිය", ta: "தரம் 4" },
+  "level.GRADE_5": { en: "Grade 5 Scholarship", si: "5 ශ්‍රේණිය ශිෂ්‍යත්ව", ta: "தரம் 5 புலமைப்பரிசில்" },
+  "level.GRADE_6_9": { en: "Grade 6–9", si: "6–9 ශ්‍රේණි", ta: "தரம் 6–9" },
+  "level.OL": { en: "O/L", si: "සාමාන්‍ය පෙළ", ta: "சாதாரண தரம்" },
+  "level.AL": { en: "A/L", si: "උසස් පෙළ", ta: "உயர் தரம்" },
+  "level.LONDON_OL": { en: "London O/L", si: "ලන්ඩන් සාමාන්‍ය පෙළ", ta: "லண்டன் சாதாரண தரம்" },
+  "level.LONDON_AL": { en: "London A/L", si: "ලන්ඩන් උසස් පෙළ", ta: "லண்டன் உயர் தரம்" },
+  "level.UNIVERSITY": { en: "University", si: "විශ්වවිද්‍යාල", ta: "பல்கலைக்கழகம்" },
 } as const satisfies Record<string, Record<Locale, string>>;
 
 export type CopyKey = keyof typeof COPY;

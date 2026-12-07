@@ -17,16 +17,12 @@ export async function generateStaticParams() {
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
+/** Fallback for pages without their own metadata (the site's 404). Pages use lib/seo/metadata.ts. */
 export async function generateMetadata({ params }: LayoutProps<"/sites/[site]/[locale]">): Promise<Metadata> {
   const { site, locale } = await params;
   const ctx = await loadSiteContext(site, locale);
   if (!ctx) return {};
-  const subject = ctx.data.settings.subjects[0] ? ctx.pick(ctx.data.settings.subjects[0]) : "";
-  const fallback = [ctx.teacherName, subject].filter(Boolean).join(" · ");
-  return {
-    title: { default: ctx.pick(ctx.data.settings.seoTitle) || fallback, template: `%s · ${ctx.teacherName}` },
-    description: ctx.pick(ctx.data.settings.seoDescription) || ctx.pick(ctx.data.profile.bio).slice(0, 160) || undefined,
-  };
+  return { metadataBase: new URL(ctx.origin), title: ctx.teacherName, robots: { index: false, follow: true } };
 }
 
 export default async function SiteLayout({ children, params }: LayoutProps<"/sites/[site]/[locale]">) {

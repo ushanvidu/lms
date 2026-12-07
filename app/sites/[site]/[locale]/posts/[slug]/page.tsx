@@ -8,6 +8,9 @@ import { RichText } from "@/lib/rich-text/render";
 import { SiteShell } from "@/components/site/chrome/site-shell";
 import { DetailLayout } from "@/components/site/chrome/detail-layout";
 import { Tag } from "@/components/site/ui/tag";
+import { JsonLd } from "@/components/site/json-ld";
+import { buildMetadata } from "@/lib/seo/metadata";
+import { buildJsonLd } from "@/lib/seo/jsonld";
 
 /**
  * The whole page is URL-specific, and the brief wants every word in the server HTML, so a
@@ -23,9 +26,9 @@ export async function generateStaticParams({ params }: { params: { site: string 
 export async function generateMetadata({ params }: PageProps<"/sites/[site]/[locale]/posts/[slug]">): Promise<Metadata> {
   const { site, locale, slug } = await params;
   const ctx = await loadSiteContext(site, locale);
-  const post = ctx ? await getLivePost(ctx.site.id, slug) : null;
+  const post = ctx && !ctx.localeNotFound ? await getLivePost(ctx.site.id, slug) : null;
   if (!ctx || !post) return {};
-  return { title: ctx.pick(post.title), description: ctx.pick(post.excerpt) || undefined };
+  return buildMetadata(ctx, { kind: "post", post });
 }
 
 export default async function PostPage({ params }: PageProps<"/sites/[site]/[locale]/posts/[slug]">) {
@@ -38,6 +41,7 @@ export default async function PostPage({ params }: PageProps<"/sites/[site]/[loc
   const body = post.body[ctx.locale] ?? post.body[ctx.data.settings.defaultLocale] ?? Object.values(post.body)[0];
   return (
     <SiteShell ctx={ctx} path={`/posts/${slug}`}>
+      <JsonLd graph={buildJsonLd(ctx, { kind: "post", post })} />
       <DetailLayout ctx={ctx} back={{ label: ctx.t("nav.posts"), anchor: SECTION_ANCHOR.POSTS }}>
         <article className="flex flex-col gap-6">
           <header className="flex flex-col gap-4">
@@ -54,7 +58,7 @@ export default async function PostPage({ params }: PageProps<"/sites/[site]/[loc
               width={post.cover.width}
               height={post.cover.height}
               alt={ctx.pick(post.cover.alt)}
-              priority
+              preload
               sizes="(min-width: 760px) 700px, 100vw"
               className="h-auto w-full rounded-card"
             />

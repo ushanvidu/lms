@@ -1,4 +1,5 @@
-import { findSiteHostByDomains, findSiteHostBySlug } from "@/lib/db/platform";
+import { findDetailSlugs, findSiteHostByDomains, findSiteHostBySlug } from "@/lib/db/platform";
+import type { DetailKind } from "@/lib/tenancy/host";
 import { alternateDomain } from "@/lib/domains/names";
 import type { SiteHostRecord } from "@/lib/tenancy/route";
 import { TtlCache } from "@/lib/tenancy/ttl-cache";
@@ -48,9 +49,55 @@ export function resolveSiteByDomain(domain: string): Promise<SiteHostRecord | nu
   return cached(`domain:${domain}`, () => findSiteHostByDomains(twin ? [domain, twin] : [domain]));
 }
 
+// ------------------------------------------------------------------ detail-page slugs
+
+type SlugIndex = { classes: Set<string>; resources: Set<string>; posts: Map<string, number>; loadedAt: number } | null;
+
+const slugIndexes = new TtlCache<string, SlugIndex>(2_000);
+/** A slug the cached index doesn't know is re-checked against the database at most this often. */
+const RECHECK_MS = 5_000;
+
+async function loadSlugIndex(siteSlug: string): Promise<SlugIndex> {
+  const found = await findDetailSlugs(siteSlug);
+  const index: SlugIndex = found && {
+    classes: new Set(found.classes),
+    resources: new Set(found.resources),
+    posts: new Map(found.posts.map((p) => [p.slug, p.publishedAt.getTime()])),
+    loadedAt: Date.now(),
+  };
+  slugIndexes.set(siteSlug, index, index ? HIT_TTL_MS : MISS_TTL_MS);
+  return index;
+}
+
+function indexHas(index: SlugIndex, kind: DetailKind, slug: string): boolean {
+  if (!index) return false;
+  if (kind === "posts") {
+    const at = index.posts.get(slug);
+    return at !== undefined && at <= Date.now();
+  }
+  return index[kind].has(slug);
+}
+
+/**
+ * Whether a detail page exists, so proxy.ts can send a real 404 for unknown slugs (a page that
+ * calls notFound() after its shell has streamed can only answer 200 + noindex). A slug missing
+ * from the cached index is re-checked once (a post published seconds ago), at most every
+ * RECHECK_MS per site, so bad URLs can't hammer the database.
+ */
+export async function hasDetailSlug(siteSlug: string, kind: DetailKind, slug: string): Promise<boolean> {
+  const cachedIndex = slugIndexes.get(siteSlug);
+  const index = cachedIndex === undefined ? await loadSlugIndex(siteSlug) : cachedIndex;
+  if (indexHas(index, kind, slug)) return true;
+  if (cachedIndex !== undefined && (!index || Date.now() - index.loadedAt > RECHECK_MS)) {
+    return indexHas(await loadSlugIndex(siteSlug), kind, slug);
+  }
+  return false;
+}
+
 /** Drop cached entries in this instance (dashboard actions; other instances wait for the TTL). */
 export function forgetSiteHost(site: { slug: string; customDomain?: string | null }): void {
   cache.delete(`slug:${site.slug}`);
+  slugIndexes.delete(site.slug);
   if (site.customDomain) {
     cache.delete(`domain:${site.customDomain}`);
     const twin = alternateDomain(site.customDomain);

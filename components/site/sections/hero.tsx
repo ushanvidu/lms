@@ -64,7 +64,7 @@ export function HeroSection({ ctx }: { ctx: SiteContext }) {
             width={portrait.width}
             height={portrait.height}
             alt={pick(portrait.alt) || ctx.teacherName}
-            priority
+            preload
             sizes="(min-width: 1024px) 40vw, 100vw"
             className="aspect-[4/3] h-auto w-full rounded-card object-cover shadow-raised lg:aspect-[4/5]"
             {...(portrait.blurDataUrl ? { placeholder: "blur" as const, blurDataURL: portrait.blurDataUrl } : {})}

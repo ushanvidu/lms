@@ -10,6 +10,9 @@ import { classPlace, enrolTarget } from "@/components/site/sections/classes";
 import { ButtonLink, buttonClasses } from "@/components/site/ui/button";
 import { Tag } from "@/components/site/ui/tag";
 import { IconWhatsApp } from "@/components/site/icons";
+import { JsonLd } from "@/components/site/json-ld";
+import { buildMetadata } from "@/lib/seo/metadata";
+import { buildJsonLd } from "@/lib/seo/jsonld";
 
 /**
  * The whole page is URL-specific, and the brief wants every word in the server HTML, so a
@@ -33,8 +36,7 @@ async function load(params: PageProps<"/sites/[site]/[locale]/classes/[slug]">["
 export async function generateMetadata({ params }: PageProps<"/sites/[site]/[locale]/classes/[slug]">): Promise<Metadata> {
   const found = await load(params);
   if (!found) return {};
-  const { ctx, cls } = found;
-  return { title: `${ctx.pick(cls.subject)} · ${ctx.pick(cls.gradeOrBatch)}`, description: ctx.pick(cls.description) || undefined };
+  return buildMetadata(found.ctx, { kind: "class", cls: found.cls });
 }
 
 export default async function ClassPage({ params }: PageProps<"/sites/[site]/[locale]/classes/[slug]">) {
@@ -54,6 +56,7 @@ export default async function ClassPage({ params }: PageProps<"/sites/[site]/[lo
   ];
   return (
     <SiteShell ctx={ctx} path={`/classes/${slug}`}>
+      <JsonLd graph={buildJsonLd(ctx, { kind: "class", cls })} />
       <DetailLayout ctx={ctx} back={{ label: t("nav.classes"), anchor: SECTION_ANCHOR.CLASSES }}>
         <article className="flex flex-col gap-6">
           <header className="flex flex-col gap-4">

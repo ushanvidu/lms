@@ -7,6 +7,9 @@ import { SiteShell } from "@/components/site/chrome/site-shell";
 import { DetailLayout } from "@/components/site/chrome/detail-layout";
 import { ResourceActionLink, resourceAction } from "@/components/site/sections/resources";
 import { Tag } from "@/components/site/ui/tag";
+import { JsonLd } from "@/components/site/json-ld";
+import { buildMetadata } from "@/lib/seo/metadata";
+import { buildJsonLd } from "@/lib/seo/jsonld";
 
 /**
  * The whole page is URL-specific, and the brief wants every word in the server HTML, so a
@@ -30,7 +33,7 @@ async function load(params: PageProps<"/sites/[site]/[locale]/resources/[slug]">
 export async function generateMetadata({ params }: PageProps<"/sites/[site]/[locale]/resources/[slug]">): Promise<Metadata> {
   const found = await load(params);
   if (!found) return {};
-  return { title: found.ctx.pick(found.resource.title), description: found.ctx.pick(found.resource.description) || undefined };
+  return buildMetadata(found.ctx, { kind: "resource", resource: found.resource });
 }
 
 export default async function ResourcePage({ params }: PageProps<"/sites/[site]/[locale]/resources/[slug]">) {
@@ -41,6 +44,7 @@ export default async function ResourcePage({ params }: PageProps<"/sites/[site]/
   const { t, pick } = ctx;
   return (
     <SiteShell ctx={ctx} path={`/resources/${slug}`}>
+      <JsonLd graph={buildJsonLd(ctx, { kind: "resource", resource })} />
       <DetailLayout ctx={ctx} back={{ label: t("nav.resources"), anchor: SECTION_ANCHOR.RESOURCES }}>
         <article className="flex flex-col items-start gap-6">
           <Tag>

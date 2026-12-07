@@ -115,7 +115,42 @@ export function withBasePath(basePath: string, path: string): string {
  * segment is the locale; anything else is the site's default locale ("default"), which the page
  * resolves (lib/content/site-context.ts). Pure, unit-tested.
  */
+/** Per-host files at the site root, served by app/sites/[site]/{file}/route.ts. */
+export const SITE_ROOT_FILES = ["robots.txt", "sitemap.xml", "llms.txt"] as const;
+
+export type DetailKind = "classes" | "posts" | "resources";
+
+/**
+ * "/si/posts/exam-tips" -> { kind: "posts", slug: "exam-tips" }; also the post share image
+ * ("/posts/{slug}/og"). Anything else -> null. Used by proxy.ts to 404 unknown slugs.
+ */
+export function matchDetailPath(pathname: string): { kind: DetailKind; slug: string; locale: string | null } | null {
+  const m = /^(?:\/(en|si|ta))?\/(classes|posts|resources)\/([^/]+)(\/og)?\/?$/.exec(pathname);
+  if (!m) return null;
+  const [, locale = null, kind, rawSlug, og] = m;
+  if (og && kind !== "posts") return null;
+  let slug: string;
+  try {
+    slug = decodeURIComponent(rawSlug);
+  } catch {
+    return null;
+  }
+  return { kind: kind as DetailKind, slug, locale };
+}
+
+/**
+ * The internal path that renders a site's own 404 for a rewritten page path:
+ * "/sites/x/si/posts/nope" -> "/sites/x/si/__not-found" (the [...rest] catch-all, which 404s
+ * before anything streams, so the status is a real 404).
+ */
+export function siteNotFoundPath(rewrittenPath: string): string {
+  const [, root, site, locale] = rewrittenPath.split("/");
+  return `/${root}/${site}/${locale}/__not-found`;
+}
+
 export function sitePath(siteParam: string, pathname: string): string {
+  const file = SITE_ROOT_FILES.find((f) => pathname === `/${f}`);
+  if (file) return `/sites/${siteParam}/${file}`;
   const [, first = "", ...rest] = pathname.split("/");
   const isLocale = first === "en" || first === "si" || first === "ta";
   const locale = isLocale ? first : "default";

@@ -1,4 +1,5 @@
-import { getLiveClassState, getLivePosts, getPublishedSite, type PublishedSite } from "@/lib/content/queries";
+import { getDraftSite, getLiveClassState, getLivePosts, getPublishedSite, type PublishedSite } from "@/lib/content/queries";
+import { isPreviewOf } from "@/lib/content/preview";
 import type { LiveClassState, PublishedPost, SnapshotClass, SnapshotData } from "@/lib/content/snapshot";
 import { localePath, whatsappHref, telHref, mailtoHref } from "@/lib/content/links";
 import { createCopy, type Translate } from "@/lib/i18n/copy";
@@ -95,6 +96,8 @@ export type SiteContext = {
    * the /s/{slug} path fallback (previews and dev), which only mirrors the real address.
    */
   indexable: boolean;
+  /** Dashboard preview (Draft Mode, draft content): drafts are shown and nothing is indexed. */
+  preview: boolean;
   t: Translate;
   pick: (value: unknown) => string;
   theme: ResolvedTheme;
@@ -123,10 +126,11 @@ export type SiteContextInput = {
   posts: PublishedPost[];
   platformDomain: string;
   lmsLogin: string | null;
+  preview?: boolean;
 };
 
 /** Assemble the context from loaded data. Pure (unit-tested); loadSiteContext does the I/O. */
-export function buildSiteContext({ site, siteParam, localeParam, live, posts, platformDomain, lmsLogin }: SiteContextInput): SiteContext {
+export function buildSiteContext({ site, siteParam, localeParam, live, posts, platformDomain, lmsLogin, preview = false }: SiteContextInput): SiteContext {
   const { basePath } = parseSiteParam(siteParam);
   const { data } = site;
   const resolution = resolveLocaleParam(localeParam, data.settings);
@@ -149,7 +153,8 @@ export function buildSiteContext({ site, siteParam, localeParam, live, posts, pl
     localeNotFound: resolution === null,
     basePath,
     origin,
-    indexable: !data.site.isDemo && basePath === "",
+    indexable: !data.site.isDemo && basePath === "" && !preview,
+    preview,
     t,
     pick,
     theme: resolveTheme({ preset: THEME_ID_BY_ENUM[s.themePreset], ...s.tokenOverrides, fontPair: s.fontPair }),
@@ -173,8 +178,11 @@ export function buildSiteContext({ site, siteParam, localeParam, live, posts, pl
 
 /** Everything the layout and pages need for one site and locale. Cached reads underneath. */
 export async function loadSiteContext(siteParam: string, localeParam: string): Promise<SiteContext | null> {
-  const site = await getPublishedSite(parseSiteParam(siteParam).slug);
+  const { slug, basePath } = parseSiteParam(siteParam);
+  // Preview only on the site's own subdomain (where the preview cookie lives), never on /s/{slug}.
+  const preview = basePath === "" && (await isPreviewOf(slug));
+  const site = preview ? await getDraftSite(slug) : await getPublishedSite(slug);
   if (!site) return null;
   const [live, posts] = await Promise.all([getLiveClassState(site.id), getLivePosts(site.id, 3)]);
-  return buildSiteContext({ site, siteParam, localeParam, live, posts, platformDomain: env().PLATFORM_DOMAIN, lmsLogin: lmsLoginUrl() });
+  return buildSiteContext({ site, siteParam, localeParam, live, posts, platformDomain: env().PLATFORM_DOMAIN, lmsLogin: lmsLoginUrl(), preview });
 }

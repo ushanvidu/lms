@@ -13,6 +13,7 @@ import { encodeSiteParam, sitePath } from "@/lib/tenancy/host";
  *   custom domain, www/apex twin         -> 301 to the domain the teacher registered
  *   custom domain not VERIFIED           -> not-found
  *   /s/{slug} where the fallback is off  -> 308 to the canonical origin
+ *   dashboard preview on the subdomain   -> rewrite, whatever the status (draft content)
  *   otherwise                            -> rewrite to /sites/{param}/{locale}/...
  */
 
@@ -42,6 +43,12 @@ export type SiteRequest = {
   method: string;
   /** Only for via "path": serve the fallback (preview, dev) or redirect to the canonical origin. */
   pathFallbackEnabled?: boolean;
+  /**
+   * The request carries a valid dashboard preview session for this site (lib/preview/token.ts).
+   * Only honoured on the subdomain: drafts, unpublished and suspended sites are served there, and
+   * there is no redirect to the custom domain (the preview cookie belongs to the subdomain).
+   */
+  preview?: boolean;
 };
 
 /** The custom domain is live only once it is VERIFIED. */
@@ -64,6 +71,7 @@ export function canonicalSiteOrigin(site: Pick<SiteHostRecord, "slug" | "customD
 
 export function decideSiteRoute(req: SiteRequest, site: SiteHostRecord | null, platformDomain: string): SiteRouteDecision {
   if (!site) return { action: "not-found" };
+  if (req.preview && req.via === "subdomain") return { action: "rewrite", pathname: sitePath(encodeSiteParam(site.slug, false), req.pathname) };
   if (site.status === "SUSPENDED") return { action: "unavailable" };
   if (site.status !== "ACTIVE" || !site.published) return { action: "not-found" };
 

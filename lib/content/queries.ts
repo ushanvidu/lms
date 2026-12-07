@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { findLiveClassState, findLivePost, findLivePosts, listLivePostSlugs, loadAssets } from "@/lib/db/site-content";
-import { findPublishedSiteBySlug, listPublishedSiteSlugs } from "@/lib/db/platform";
+import { findAnyPost, findLiveClassState, findLivePost, findLivePosts, listLivePostSlugs, loadAssets } from "@/lib/db/site-content";
+import { findPublishedSiteBySlug, findSiteBySlug, listPublishedSiteSlugs } from "@/lib/db/platform";
+import { buildDraftData } from "@/lib/content/publish";
 import { isSnapshotData, type LiveClassState, type PublishedPost, type PublishedPostWithBody, type SnapshotData, type SnapshotImage } from "@/lib/content/snapshot";
 import { assetUrl } from "@/lib/storage/url";
 import { localizedSchema, type Localized } from "@/lib/validation/common";
@@ -102,13 +103,11 @@ function bodyByLocale(body: unknown): Partial<Record<Locale, TiptapDoc>> {
   return out;
 }
 
-export async function getLivePost(siteId: string, slug: string): Promise<PublishedPostWithBody | null> {
-  "use cache";
-  cacheLife(POSTS_LIFE);
-  cacheTag(postsTag(siteId), siteTag(siteId));
-  const r = await findLivePost(siteId, slug, new Date());
+type PostRow = NonNullable<Awaited<ReturnType<typeof findAnyPost>>>;
+
+async function withBody(siteId: string, r: PostRow | null, publishedAt: Date | null): Promise<PublishedPostWithBody | null> {
   const title = loc(r?.title);
-  if (!r || !title || !r.publishedAt) return null;
+  if (!r || !title || !publishedAt) return null;
   const images = await covers(siteId, [r.coverAssetId]);
   return {
     id: r.id,
@@ -116,10 +115,39 @@ export async function getLivePost(siteId: string, slug: string): Promise<Publish
     kind: r.kind,
     title,
     excerpt: loc(r.excerpt),
-    publishedAt: r.publishedAt.toISOString(),
+    publishedAt: publishedAt.toISOString(),
     cover: (r.coverAssetId && images.get(r.coverAssetId)) || null,
     body: bodyByLocale(r.body),
   };
+}
+
+export async function getLivePost(siteId: string, slug: string): Promise<PublishedPostWithBody | null> {
+  "use cache";
+  cacheLife(POSTS_LIFE);
+  cacheTag(postsTag(siteId), siteTag(siteId));
+  const r = await findLivePost(siteId, slug, new Date());
+  return withBody(siteId, r, r?.publishedAt ?? null);
+}
+
+// ---------------------------------------------------------------- dashboard preview (draft mode)
+
+/**
+ * The site as it is being edited: the draft rows assembled into the same shape as a published
+ * snapshot, for any status. Only called after lib/content/preview.ts has checked the preview
+ * session; Draft Mode keeps it out of every cache.
+ */
+export async function getDraftSite(slug: string): Promise<PublishedSite | null> {
+  const row = await findSiteBySlug(slug);
+  if (!row) return null;
+  const draft = await buildDraftData(row.id);
+  if (!draft) return null;
+  return { id: row.id, slug: row.slug, data: draft.data, version: 0, customDomain: row.customDomain, domainStatus: row.domainStatus };
+}
+
+/** Dashboard preview of a post in any state; a draft without a date shows today's. */
+export async function getPreviewPost(siteId: string, slug: string): Promise<PublishedPostWithBody | null> {
+  const r = await findAnyPost(siteId, slug);
+  return withBody(siteId, r, r?.publishedAt ?? new Date());
 }
 
 /**

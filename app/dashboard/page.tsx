@@ -1,83 +1,99 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { PlusIcon } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { isSuperAdmin } from "@/lib/auth/roles";
 import { listSitesForUser } from "@/lib/db/platform";
 import { env } from "@/lib/env";
-import { publishSiteAction } from "@/lib/actions/publish";
 import { canonicalSiteOrigin } from "@/lib/tenancy/route";
-import { SignOutButton } from "@/components/dashboard/sign-out-button";
-import { ActionForm } from "@/components/dashboard/action-form";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader, PageSkeleton } from "@/components/dashboard/page-header";
+import { TopBar, TopBarFallback } from "@/components/dashboard/top-bar";
 
 export default function DashboardHome() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-12">
-      <h1 className="text-2xl font-semibold">Your sites</h1>
-      <Suspense fallback={<p className="mt-6 text-neutral-500">Loading…</p>}>
-        <SitesForCurrentUser />
+    <>
+      <Suspense fallback={<TopBarFallback />}>
+        <TopBar />
       </Suspense>
-    </main>
+      <main id="main" className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+        <Suspense fallback={<PageSkeleton />}>
+          <SitesForCurrentUser />
+        </Suspense>
+      </main>
+    </>
   );
 }
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Colombo" });
+const STATUS = {
+  DRAFT: { label: "Draft", variant: "secondary" },
+  ACTIVE: { label: "Live", variant: "success" },
+  SUSPENDED: { label: "Suspended", variant: "destructive" },
+} as const;
+
+const ROLE = { OWNER: "Owner", EDITOR: "Editor", VIEWER: "Viewer" } as const;
 
 async function SitesForCurrentUser() {
   const user = await requireUser();
   const memberships = await listSitesForUser(user.id);
   const { PLATFORM_DOMAIN } = env();
+  const newSite = (
+    <Button asChild>
+      <Link href="/new">
+        <PlusIcon aria-hidden /> Create a site
+      </Link>
+    </Button>
+  );
 
   return (
-    <div className="mt-6 space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-neutral-600 dark:text-neutral-300">
-          Signed in as <strong>{user.name}</strong> ({user.email}){isSuperAdmin(user) ? " · Super admin" : null}
-        </p>
-        <SignOutButton />
-      </div>
+    <>
+      <PageHeader title="Your sites" description={isSuperAdmin(user) ? "You are a super-admin. Every site is listed under Admin." : undefined} actions={memberships.length > 0 ? newSite : null} />
       {memberships.length === 0 ? (
-        <p>You don&apos;t have a site yet. The onboarding wizard arrives in phase 6.</p>
+        <Card className="items-center text-center">
+          <CardHeader>
+            <CardTitle className="text-xl">Let&apos;s build your site</CardTitle>
+            <CardDescription>Answer a few questions and your site is ready in about five minutes.</CardDescription>
+          </CardHeader>
+          <div className="pb-6">{newSite}</div>
+        </Card>
       ) : (
-        <ul className="divide-y divide-neutral-200 rounded-md border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
+        <ul className="grid gap-3">
           {memberships.map(({ role, site }) => {
             const origin = canonicalSiteOrigin(site, PLATFORM_DOMAIN);
+            const status = STATUS[site.status];
             return (
-              <li key={site.id} className="flex flex-col gap-3 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <p className="font-medium">
+              <li key={site.id}>
+                <Card className="gap-3 py-4">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-6">
+                    <Link href={`/sites/${site.id}`} className="font-medium underline-offset-4 hover:underline">
                       {site.slug}
-                      {site.isDemo ? <span className="ml-2 text-xs text-amber-700">demo · fictional</span> : null}
-                    </p>
-                    <p className="text-sm text-neutral-500">
-                      {role} · {site.plan} · {site.status}
-                      {site.publishedSnapshot
-                        ? ` · published v${site.publishedSnapshot.version}, ${dateFormat.format(site.publishedSnapshot.createdAt)}`
-                        : " · not published yet"}
-                    </p>
-                    {site.customDomain ? (
-                      <p className="text-sm text-neutral-500">
-                        Custom domain {site.customDomain} · {site.domainStatus.toLowerCase()}
-                      </p>
-                    ) : null}
-                  </div>
-                  <a className="text-sm underline" href={origin}>
-                    {origin.replace(/^https?:\/\//, "")}
-                  </a>
-                </div>
-                <div className="flex flex-wrap items-start gap-3">
-                  <ActionForm action={publishSiteAction} siteId={site.id} submitLabel="Publish" pendingLabel="Publishing…" />
-                  {role === "OWNER" || isSuperAdmin(user) ? (
-                    <Link href={`/sites/${site.id}/domain`} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm dark:border-neutral-700">
-                      Custom domain
                     </Link>
-                  ) : null}
-                </div>
+                    <Badge variant={status.variant}>{status.label}</Badge>
+                    {site.isDemo ? <Badge variant="warning">Demo · fictional</Badge> : null}
+                    <span className="text-xs text-muted-foreground">
+                      {ROLE[role]} · {site.plan === "PRO" ? "Pro" : "Basic"}
+                    </span>
+                    <div className="ml-auto flex gap-2">
+                      {site.publishedSnapshot && site.status === "ACTIVE" ? (
+                        <Button asChild variant="ghost" size="sm">
+                          <a href={origin} target="_blank" rel="noopener">
+                            {origin.replace(/^https?:\/\//, "")}
+                          </a>
+                        </Button>
+                      ) : null}
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={`/sites/${site.id}`}>Edit</Link>
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
               </li>
             );
           })}
         </ul>
       )}
-    </div>
+    </>
   );
 }

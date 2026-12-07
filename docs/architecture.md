@@ -526,8 +526,9 @@ Notes:
 - **Publish**: `lib/content/publish.ts` reads every row the one-pager needs, validates it into a `SnapshotData` object (`lib/content/snapshot.ts`, `SNAPSHOT_VERSION = 1`; invalid rows are dropped, not published; gated resource links and photos without consent never enter it), writes `SiteSnapshot { version + 1 }`, points `Site.publishedSnapshotId` at it, writes an audit entry and calls `updateTag('site:' + id)`. That gives one cacheable read per page, a version history and one-click rollback.
 - **Live overlays** that don't wait for Publish:
   - **Seats and class status** from the LMS webhook: a small cached read of `Class.{seatsLeft,status}`, tag `site:{id}:seats`.
-  - **Posts**: read from `Post` rows where `status ∈ {PUBLISHED, SCHEDULED}` and `publishedAt ≤ now`, tag `site:{id}:posts`. A Vercel Schedule (`/api/cron/publish-due`, every 10 min) flips due posts and revalidates their sites.
-- **Preview**: the dashboard iframe loads `{slug}.PLATFORM_DOMAIN` through `/api/draft` (a signed, short-lived token), which enables Draft Mode. Cached reads are then bypassed and the page renders from live rows assembled into the same `PublishedSite` shape. Preview always uses the subdomain, even when a custom domain exists.
+  - **Posts**: read from `Post` rows where `status ∈ {PUBLISHED, SCHEDULED}` and `publishedAt ≤ now`, tag `site:{id}:posts`. A Vercel Schedule (`/api/cron/publish-due`, every 10 min) flips due posts and revalidates their sites (phase 7; until then the posts cache's 10-minute revalidate shows a scheduled post at most ~10 minutes late).
+- **Preview** *(built in phase 6)*: the dashboard iframe opens `app.PLATFORM_DOMAIN/sites/{id}/preview?path=…`, which checks site access and 302s to `{slug}.PLATFORM_DOMAIN/api/preview?token=…` (HMAC entry token, 2 minutes, `lib/preview/token.ts`). That route enables Draft Mode and sets a `ts_preview` session cookie (8 hours); both cookies are `SameSite=None; Secure; Partitioned`, because the dashboard and the site are different sites to the browser and a Lax cookie isn't sent inside the iframe. With the cookie the proxy serves the site's draft whatever its status (`decideSiteRoute` `preview`), `private, no-store` and `noindex`; pages render from live rows in the same snapshot shape (`lib/content/preview.ts`). Preview always uses the subdomain, even when a custom domain exists.
+- **Unpublished changes**: content edits are audited as `edit.*`; the dashboard shows "Unpublished changes" while an `edit.*` entry is newer than the published snapshot. Posts, lead statuses and admin actions are live and use other prefixes.
 
 ## 5. Caching strategy
 
@@ -655,6 +656,8 @@ From the brief: next, react, tailwindcss, shadcn/ui, prisma/@prisma/client, zod,
 | `@lhci/cli` | Lighthouse CI budgets in CI (added phase 5, pinned 0.16.1) |
 | `sharp` | share images with correct Sinhala/Tamil shaping (approved phase 5, pinned 0.35.6; already a Next.js optional dependency) |
 | shadcn's own deps | radix primitives, lucide-react, class-variance-authority, clsx, tailwind-merge (dashboard only) |
+
+Installed in phase 6 (all pinned exactly, dashboard only): react-hook-form 7.93.0, @hookform/resolvers 7.0.12, @tiptap/react · starter-kit · pm · extensions 3.35.1, @dnd-kit/core 6.3.1, @dnd-kit/sortable 10.0.0, @dnd-kit/utilities 3.2.2 (dnd-kit's own helper, already a dependency of sortable), react-easy-crop 6.2.5, @aws-sdk/client-s3 3.1185.0 (loaded only by the R2 driver), radix-ui 1.8.3, lucide-react 1.88.0, class-variance-authority 0.7.1, clsx 2.1.1, tailwind-merge 3.7.3. Not added yet: `@aws-sdk/s3-request-presigner` (uploads go through our route, ≤ 4 MB after browser compression), `@tiptap/static-renderer` and `sanitize-html` (the phase-3 renderer walks the validated Tiptap JSON itself).
 
 Not adding: an i18n library (own typed dictionaries), Redis (rate limits and the host cache use Postgres and the LRU), a map library (link out to Google Maps).
 

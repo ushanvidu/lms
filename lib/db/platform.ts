@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db/client";
-import type { DomainStatus, MemberRole } from "@/lib/generated/prisma/enums";
+import type { Prisma } from "@/lib/generated/prisma/client";
+import type { DomainStatus, MemberRole, SitePlan, SiteStatus } from "@/lib/generated/prisma/enums";
 
 /**
  * Platform-level queries that are not scoped to one site: they look across a user's memberships,
@@ -52,6 +53,11 @@ export async function findSiteHostByDomains(domains: string[]) {
 }
 
 // ---------------------------------------------------------------- public lookups by slug
+
+/** Any site by slug, whatever its status (dashboard preview, after the preview cookie is checked). */
+export async function findSiteBySlug(slug: string) {
+  return prisma.site.findUnique({ where: { slug }, select: { id: true, slug: true, customDomain: true, domainStatus: true } });
+}
 
 /** Public lookup: a site and its published snapshot data. */
 export async function findPublishedSiteBySlug(slug: string) {
@@ -116,4 +122,76 @@ export async function findDetailSlugs(siteSlug: string): Promise<{ classes: stri
     resources: snapshot.resources ?? [],
     posts: posts.flatMap((p) => (p.publishedAt ? [{ slug: p.slug, publishedAt: p.publishedAt }] : [])),
   };
+}
+
+// ---------------------------------------------------------------- onboarding
+
+export async function isSlugTaken(slug: string): Promise<boolean> {
+  return (await prisma.site.count({ where: { slug } })) > 0;
+}
+
+export type NewSiteInput = {
+  slug: string;
+  ownerId: string;
+  settings: Omit<Prisma.SiteSettingsUncheckedCreateInput, "siteId">;
+  profile: Omit<Prisma.TeacherProfileUncheckedCreateInput, "siteId">;
+};
+
+/**
+ * Onboarding: a new DRAFT site with its owner, settings and profile, in one transaction. Creating a
+ * site is platform work (forSite refuses Site.create). A taken slug fails on the unique index.
+ */
+export async function createSiteWithOwner(input: NewSiteInput) {
+  return prisma.$transaction(async (tx) => {
+    const site = await tx.site.create({ data: { slug: input.slug }, select: { id: true, slug: true } });
+    await tx.membership.create({ data: { siteId: site.id, userId: input.ownerId, role: "OWNER" } });
+    await tx.siteSettings.create({ data: { ...input.settings, siteId: site.id } });
+    await tx.teacherProfile.create({ data: { ...input.profile, siteId: site.id } });
+    await tx.auditLog.create({ data: { siteId: site.id, actorId: input.ownerId, action: "site.create", entity: "Site", entityId: site.id } });
+    return site;
+  });
+}
+
+// ---------------------------------------------------------------- super-admin
+
+const ADMIN_PAGE = 50;
+
+/** Every site for the super-admin console, newest first, searchable by slug, domain, owner name or email. */
+export async function adminListSites(query: string, page = 0) {
+  const q = query.trim();
+  const where: Prisma.SiteWhereInput = q
+    ? {
+        OR: [
+          { slug: { contains: q, mode: "insensitive" } },
+          { customDomain: { contains: q, mode: "insensitive" } },
+          { memberships: { some: { user: { OR: [{ email: { contains: q, mode: "insensitive" } }, { name: { contains: q, mode: "insensitive" } }] } } } },
+        ],
+      }
+    : {};
+  const [total, sites] = await prisma.$transaction([
+    prisma.site.count({ where }),
+    prisma.site.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: page * ADMIN_PAGE,
+      take: ADMIN_PAGE,
+      select: {
+        id: true,
+        slug: true,
+        status: true,
+        plan: true,
+        isDemo: true,
+        customDomain: true,
+        domainStatus: true,
+        createdAt: true,
+        publishedSnapshot: { select: { version: true, createdAt: true } },
+        memberships: { where: { role: "OWNER" }, take: 1, select: { user: { select: { id: true, name: true, email: true, role: true } } } },
+      },
+    }),
+  ]);
+  return { total, pageSize: ADMIN_PAGE, sites };
+}
+
+export async function adminUpdateSite(siteId: string, data: { status?: SiteStatus; plan?: SitePlan }) {
+  return prisma.site.update({ where: { id: siteId }, data, select: { id: true, slug: true, customDomain: true, status: true, plan: true } });
 }

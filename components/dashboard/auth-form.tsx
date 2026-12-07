@@ -2,102 +2,104 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2Icon } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
+import { signInFormSchema, signUpSchema, type SignUpInput } from "@/lib/validation/auth";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input, Label } from "@/components/ui/input";
 
 type Mode = "sign-in" | "sign-up";
 
-const inputClass =
-  "w-full rounded-md border border-neutral-300 bg-transparent px-3 py-2 outline-none focus:ring-2 focus:ring-neutral-400 dark:border-neutral-700";
-
-/**
- * Minimal phase-1 auth form. Phase 6 rebuilds the dashboard with shadcn/ui + React Hook Form.
- * Server-side validation is Better Auth's own (password length, email format).
- */
+/** Sign in / create account (email + password, Google when configured). */
 export function AuthForm({ mode, googleEnabled }: { mode: Mode; googleEnabled: boolean }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const signUp = mode === "sign-up";
+  const form = useForm<SignUpInput>({
+    resolver: zodResolver(signUp ? signUpSchema : signInFormSchema),
+    defaultValues: { name: "", email: "", password: "" },
+    mode: "onTouched",
+  });
+  const { errors } = form.formState;
 
-  function onSubmit(formData: FormData) {
-    setError(null);
-    const email = String(formData.get("email") ?? "");
-    const password = String(formData.get("password") ?? "");
-    const name = String(formData.get("name") ?? "");
+  const onSubmit = form.handleSubmit((values) => {
+    setProblem(null);
     startTransition(async () => {
-      const result =
-        mode === "sign-in"
-          ? await authClient.signIn.email({ email, password })
-          : await authClient.signUp.email({ email, password, name });
+      const result = signUp ? await authClient.signUp.email({ email: values.email, password: values.password, name: values.name }) : await authClient.signIn.email({ email: values.email, password: values.password });
       if (result.error) {
-        setError(result.error.message ?? "Something went wrong. Please try again.");
+        setProblem(signUp ? (result.error.message ?? "Something went wrong. Please try again.") : "That email and password don't match an account.");
         return;
       }
       router.replace("/");
       router.refresh();
     });
-  }
+  });
 
   return (
-    <div className="space-y-6">
-      <form action={onSubmit} className="space-y-4" noValidate={false}>
-        {mode === "sign-up" ? (
-          <label className="block space-y-1">
-            <span className="text-sm font-medium">Your name</span>
-            <input name="name" required autoComplete="name" className={inputClass} />
-          </label>
-        ) : null}
-        <label className="block space-y-1">
-          <span className="text-sm font-medium">Email</span>
-          <input name="email" type="email" required autoComplete="email" className={inputClass} />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-sm font-medium">Password</span>
-          <input
-            name="password"
-            type="password"
-            required
-            minLength={10}
-            autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
-            className={inputClass}
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-xl">{signUp ? "Create your account" : "Sign in"}</CardTitle>
+        <CardDescription>{signUp ? "Then build your tuition site in about five minutes." : "Welcome back."}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <form onSubmit={onSubmit} className="space-y-4" noValidate>
+          {signUp ? <Field id="name" label="Your name" error={errors.name?.message} input={<Input id="name" autoComplete="name" aria-invalid={Boolean(errors.name)} {...form.register("name")} />} /> : null}
+          <Field id="email" label="Email" error={errors.email?.message} input={<Input id="email" type="email" autoComplete="email" inputMode="email" aria-invalid={Boolean(errors.email)} {...form.register("email")} />} />
+          <Field
+            id="password"
+            label="Password"
+            hint={signUp ? "At least 10 characters." : undefined}
+            error={errors.password?.message}
+            input={<Input id="password" type="password" autoComplete={signUp ? "new-password" : "current-password"} aria-invalid={Boolean(errors.password)} {...form.register("password")} />}
           />
-        </label>
-        {error ? (
-          <p role="alert" className="text-sm text-red-600">
-            {error}
-          </p>
+          {problem ? (
+            <p role="alert" className="text-sm text-destructive">
+              {problem}
+            </p>
+          ) : null}
+          <Button type="submit" className="w-full" disabled={pending}>
+            {pending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
+            {signUp ? "Create account" : "Sign in"}
+          </Button>
+        </form>
+        {googleEnabled ? (
+          <Button type="button" variant="outline" className="w-full" disabled={pending} onClick={() => startTransition(async () => void (await authClient.signIn.social({ provider: "google", callbackURL: "/" })))}>
+            Continue with Google
+          </Button>
         ) : null}
-        <button
-          type="submit"
-          disabled={pending}
-          className="w-full rounded-md bg-neutral-900 px-4 py-2 text-white disabled:opacity-50 dark:bg-white dark:text-neutral-900"
-        >
-          {mode === "sign-in" ? "Sign in" : "Create account"}
-        </button>
-      </form>
-
-      {googleEnabled ? (
-        <button
-          type="button"
-          disabled={pending}
-          className="w-full rounded-md border border-neutral-300 px-4 py-2 dark:border-neutral-700"
-          onClick={() => startTransition(async () => void (await authClient.signIn.social({ provider: "google", callbackURL: "/" })))}
-        >
-          Continue with Google
-        </button>
-      ) : null}
-
-      <p className="text-center text-sm text-neutral-500">
-        {mode === "sign-in" ? (
-          <>
-            New here? <Link href="/sign-up" className="underline">Create an account</Link>
-          </>
+      </CardContent>
+      <CardFooter className="justify-center text-sm text-muted-foreground">
+        {signUp ? (
+          <span>
+            Already have an account?{" "}
+            <Link href="/sign-in" className="text-foreground underline underline-offset-4">
+              Sign in
+            </Link>
+          </span>
         ) : (
-          <>
-            Already have an account? <Link href="/sign-in" className="underline">Sign in</Link>
-          </>
+          <span>
+            New here?{" "}
+            <Link href="/sign-up" className="text-foreground underline underline-offset-4">
+              Create an account
+            </Link>
+          </span>
         )}
-      </p>
+      </CardFooter>
+    </Card>
+  );
+}
+
+function Field({ id, label, hint, error, input }: { id: string; label: string; hint?: string; error?: string; input: ReactNode }) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      {input}
+      {error ? <p className="text-xs font-medium text-destructive">{error}</p> : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }

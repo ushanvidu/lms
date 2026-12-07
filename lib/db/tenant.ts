@@ -1,9 +1,12 @@
 import { prisma } from "@/lib/db/client";
 import { assertSiteId, scopeArgs } from "@/lib/db/tenant-scope";
+import { Prisma as PrismaRuntime } from "@/lib/generated/prisma/client";
 
 export { TenantScopeError } from "@/lib/db/tenant-scope";
 /** Prisma input/filter types for code that builds forSite queries. */
 export type { Prisma } from "@/lib/generated/prisma/client";
+/** Writes SQL NULL into a nullable Json column (a plain `null` is not accepted there). */
+export const DB_NULL = PrismaRuntime.DbNull;
 
 /**
  * forSite(siteId): the only way app code reads or writes one site's data (decision D8,

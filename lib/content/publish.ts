@@ -137,9 +137,10 @@ export function buildSnapshotData(draft: SiteDraft, assets: AssetRow[], now: Dat
  * The caller invalidates the public cache: updateTag(`site:${siteId}`) in a Server Action
  * (dashboard, phase 6), revalidateTag(..., 'max') in Route Handlers.
  */
-export async function publishSite(siteId: string, publishedById: string | null = null) {
+/** The site's current (draft) rows as snapshot data: what Publish would freeze, and what Preview shows. */
+export async function buildDraftData(siteId: string): Promise<{ data: SnapshotData; slug: string } | null> {
   const draft = await loadSiteDraft(siteId);
-  if (!draft) throw new Error(`Site ${siteId} not found`);
+  if (!draft) return null;
   const assetIds = [
     draft.profile?.portraitAssetId,
     ...draft.results.filter((r) => r.consentGiven).map((r) => r.photoAssetId),
@@ -147,7 +148,12 @@ export async function publishSite(siteId: string, publishedById: string | null =
     ...draft.gallery.map((g) => g.assetId),
   ].filter((id): id is string => Boolean(id));
   const assets = await loadAssets(siteId, assetIds);
-  const data = buildSnapshotData(draft, assets);
-  const snapshot = await saveSnapshot(siteId, data, publishedById);
+  return { data: buildSnapshotData(draft, assets), slug: draft.slug };
+}
+
+export async function publishSite(siteId: string, publishedById: string | null = null) {
+  const draft = await buildDraftData(siteId);
+  if (!draft) throw new Error(`Site ${siteId} not found`);
+  const snapshot = await saveSnapshot(siteId, draft.data, publishedById);
   return { ...snapshot, slug: draft.slug };
 }

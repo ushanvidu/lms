@@ -4,17 +4,21 @@ import { decideSiteRoute, type SiteHostRecord, type SiteRequest, type SiteRouteD
 import { hasDetailSlug, resolveSiteByDomain, resolveSiteBySlug } from "@/lib/tenancy/resolve";
 import { unavailableResponse } from "@/lib/tenancy/unavailable";
 import { devPagesEnabled, env, pathFallbackEnabled, platformOrigins } from "@/lib/env";
+import { PREVIEW_COOKIE, verifyPreview } from "@/lib/preview/token";
+import { getSessionCookie } from "better-auth/cookies";
+import { dashboardSignInRedirect } from "@/lib/auth/guard";
 
 /**
  * Host-based routing (docs/architecture.md §1).
  *
  *   platform host    -> /platform/...; /s/{slug}/... is the path fallback (dev; redirect in production)
  *   preview host     -> /platform/...; /s/{slug}/... always serves the site (*.vercel.app)
- *   app. host        -> /dashboard/...
+ *   app. host        -> /dashboard/... (signed out: 307 to /sign-in, by session cookie only)
  *   {slug}. host     -> the site, or a 301 to its verified custom domain
  *   custom domain    -> the site when the domain is VERIFIED (www/apex twin 301s to it)
  *   suspended site   -> neutral 503 page; unknown or unpublished -> branded 404
  *   unknown /posts|classes|resources/{slug} -> the site's own 404 with a real 404 status
+ *   {slug}. host + preview cookie -> the site's draft, whatever its status (dashboard preview)
  *
  * Search engines: the dashboard, preview hosts, the /s/{slug} mirror and every 404 get
  * `X-Robots-Tag: noindex` (pages also carry the robots meta tag); /robots.txt, /sitemap.xml
@@ -47,9 +51,13 @@ export async function proxy(request: NextRequest) {
       url.pathname = `/platform${path}`;
       return NextResponse.rewrite(url, host.kind === "preview" ? NOINDEX : undefined);
     }
-    case "app":
+    case "app": {
+      // Signed out: a real 307 to the sign-in page instead of streaming the shell first.
+      const signIn = dashboardSignInRedirect(url.pathname, request.method, getSessionCookie(request) !== null);
+      if (signIn) return NextResponse.redirect(new URL(signIn, platformOrigins(PLATFORM_DOMAIN).app), { status: 307, headers: NOINDEX.headers });
       url.pathname = `/dashboard${path}`;
       return NextResponse.rewrite(url, NOINDEX);
+    }
     case "www":
       return NextResponse.redirect(new URL(`${url.pathname}${url.search}`, platformOrigins(PLATFORM_DOMAIN).marketing), 308);
     case "subdomain": {
@@ -58,7 +66,11 @@ export async function proxy(request: NextRequest) {
         // Database trouble: let the (cached) page render rather than take every site down.
         return respond(url, { action: "rewrite", pathname: sitePath(host.slug, url.pathname) });
       }
-      return respond(url, await checkDetail(decide({ ...base, via: "subdomain", host: host.slug, pathname: url.pathname }, site, PLATFORM_DOMAIN), site, url.pathname));
+      const preview = verifyPreview(request.cookies.get(PREVIEW_COOKIE)?.value, "session", e.BETTER_AUTH_SECRET)?.slug === host.slug;
+      const decision = decide({ ...base, via: "subdomain", host: host.slug, pathname: url.pathname, preview }, site, PLATFORM_DOMAIN);
+      // Draft content: no slug check (classes and posts may not be published yet), never cached.
+      if (preview) return respond(url, decision, { noindex: true, privateNoStore: true });
+      return respond(url, await checkDetail(decision, site, url.pathname));
     }
     case "custom": {
       const domain = normalizeHost(host.domain);
@@ -88,6 +100,7 @@ function decide(req: SiteRequest, site: SiteHostRecord | null | typeof LOOKUP_FA
 }
 
 const NOINDEX = { headers: { "x-robots-tag": "noindex, nofollow" } };
+const PREVIEW_HEADERS = { headers: { "x-robots-tag": "noindex, nofollow", "cache-control": "private, no-store" } };
 
 /**
  * Unknown /posts|classes|resources/{slug}: rewrite to the site's own 404 now, while the status
@@ -106,10 +119,11 @@ async function checkDetail(decision: SiteRouteDecision, site: SiteHostRecord | n
   return { action: "rewrite", pathname: siteNotFoundPath(decision.pathname), notFound: true };
 }
 
-function respond(url: URL, decision: SiteRouteDecision, opts: { noindex?: boolean } = {}): Response {
+function respond(url: URL, decision: SiteRouteDecision, opts: { noindex?: boolean; privateNoStore?: boolean } = {}): Response {
   switch (decision.action) {
     case "rewrite":
       url.pathname = decision.pathname;
+      if (opts.privateNoStore) return NextResponse.rewrite(url, PREVIEW_HEADERS);
       return NextResponse.rewrite(url, opts.noindex || decision.notFound ? NOINDEX : undefined);
     case "redirect":
       return NextResponse.redirect(decision.location, decision.status);
@@ -124,7 +138,7 @@ function respond(url: URL, decision: SiteRouteDecision, opts: { noindex?: boolea
 
 export const config = {
   matcher: [
-    // Everything except API routes, Next internals and static files in /public.
-    "/((?!api/|_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff2?)$).*)",
+    // Everything except API routes, uploaded media (dev storage), Next internals and static files.
+    "/((?!api/|media/|_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff2?)$).*)",
   ],
 };

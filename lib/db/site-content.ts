@@ -39,15 +39,21 @@ export async function loadAssets(siteId: string, ids: readonly string[]) {
 }
 export type AssetRow = Awaited<ReturnType<typeof loadAssets>>[number];
 
-/** Store a new snapshot version and make it the published one, atomically. */
+/**
+ * Store a new snapshot version and make it the published one, atomically. The first publish of a
+ * DRAFT site makes it ACTIVE (reachable); a SUSPENDED site stays suspended.
+ */
 export async function saveSnapshot(siteId: string, data: Prisma.InputJsonValue, createdById: string | null) {
   return forSite(siteId).$transaction(async (tx) => {
-    const last = await tx.siteSnapshot.findFirst({ orderBy: { version: "desc" }, select: { version: true } });
+    const [last, site] = await Promise.all([
+      tx.siteSnapshot.findFirst({ orderBy: { version: "desc" }, select: { version: true } }),
+      tx.site.findUnique({ where: { id: siteId }, select: { status: true } }),
+    ]);
     const snapshot = await tx.siteSnapshot.create({
       data: { siteId, version: (last?.version ?? 0) + 1, data, createdById },
       select: { id: true, version: true },
     });
-    await tx.site.update({ where: { id: siteId }, data: { publishedSnapshotId: snapshot.id } });
+    await tx.site.update({ where: { id: siteId }, data: { publishedSnapshotId: snapshot.id, ...(site?.status === "DRAFT" ? { status: "ACTIVE" as const } : {}) } });
     return snapshot;
   });
 }
@@ -77,6 +83,11 @@ export async function findLivePosts(siteId: string, now: Date, take: number) {
 
 export async function findLivePost(siteId: string, slug: string, now: Date) {
   return forSite(siteId).post.findFirst({ where: { ...livePostWhere(now), slug }, select: { ...postSelect, body: true } });
+}
+
+/** Dashboard preview: a post in any state (draft, scheduled for later). */
+export async function findAnyPost(siteId: string, slug: string) {
+  return forSite(siteId).post.findFirst({ where: { slug }, select: { ...postSelect, body: true } });
 }
 
 export async function listLivePostSlugs(siteId: string, now: Date, take: number) {

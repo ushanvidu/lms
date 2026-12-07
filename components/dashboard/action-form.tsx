@@ -1,18 +1,17 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useActionState, useState, type ReactNode } from "react";
+import { Loader2Icon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 /**
- * A form bound to a Server Action that returns { status, message }: shows a pending label and the
- * result. Phase 6 replaces the dashboard forms with shadcn/ui + React Hook Form.
+ * A form bound to a Server Action that returns { status, message } (the custom-domain actions):
+ * shows a pending state and the result. Destructive actions ask inline before submitting.
  */
 export type ActionState = { status: "idle" | "ok" | "error"; message: string | null };
 
-const buttonClass = {
-  primary: "rounded-md bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-neutral-900",
-  secondary: "rounded-md border border-neutral-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-neutral-700",
-  danger: "rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700 disabled:opacity-50 dark:border-red-800 dark:text-red-400",
-} as const;
+const VARIANT = { primary: "default", secondary: "outline", danger: "destructive" } as const;
 
 export function ActionForm({
   action,
@@ -28,30 +27,40 @@ export function ActionForm({
   siteId: string;
   submitLabel: string;
   pendingLabel: string;
-  variant?: keyof typeof buttonClass;
+  variant?: keyof typeof VARIANT;
   /** Ask before submitting (destructive actions). */
   confirm?: string;
   children?: ReactNode;
   className?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, { status: "idle", message: null });
+  const [asking, setAsking] = useState(false);
   return (
-    <form
-      action={formAction}
-      className={className}
-      onSubmit={(e) => {
-        if (confirm && !window.confirm(confirm)) e.preventDefault();
-      }}
-    >
+    <form action={formAction} className={className} onSubmit={() => setAsking(false)}>
       <input type="hidden" name="siteId" value={siteId} />
       <div className="flex flex-wrap items-center gap-2">
         {children}
-        <button type="submit" disabled={pending} className={buttonClass[variant]}>
-          {pending ? pendingLabel : submitLabel}
-        </button>
+        {confirm && !asking ? (
+          <Button type="button" variant={variant === "danger" ? "outline" : VARIANT[variant]} className={variant === "danger" ? "text-destructive" : undefined} onClick={() => setAsking(true)}>
+            {submitLabel}
+          </Button>
+        ) : (
+          <>
+            {confirm ? <span className="text-sm">{confirm}</span> : null}
+            <Button type="submit" disabled={pending} variant={VARIANT[variant]}>
+              {pending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
+              {pending ? pendingLabel : submitLabel}
+            </Button>
+            {confirm ? (
+              <Button type="button" variant="ghost" onClick={() => setAsking(false)}>
+                Cancel
+              </Button>
+            ) : null}
+          </>
+        )}
       </div>
       {state.message ? (
-        <p role="status" className={`mt-2 text-sm ${state.status === "error" ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>
+        <p role="status" className={cn("mt-2 text-sm", state.status === "error" ? "text-destructive" : "text-success")}>
           {state.message}
         </p>
       ) : null}

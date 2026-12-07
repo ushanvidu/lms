@@ -25,6 +25,15 @@ describe("decideSiteRoute", () => {
     expect(decideSiteRoute(req(), { ...verified, status: "SUSPENDED" }, PROD)).toEqual({ action: "unavailable" });
   });
 
+  it("serves the draft to a dashboard preview on the subdomain, whatever the status", () => {
+    const draft = { action: "rewrite", pathname: "/sites/kavindu-maths/si" };
+    for (const s of [site({ status: "DRAFT", published: false }), site({ status: "SUSPENDED" }), verified]) {
+      expect(decideSiteRoute(req({ pathname: "/si", preview: true }), s, PROD)).toEqual(draft);
+    }
+    // The preview flag only counts on the subdomain (where the cookie lives).
+    expect(decideSiteRoute(req({ via: "custom", host: "kavindumaths.lk", preview: true }), site({ status: "DRAFT" }), PROD)).toEqual({ action: "not-found" });
+  });
+
   it("rewrites a subdomain request to the site route", () => {
     expect(decideSiteRoute(req({ pathname: "/si/posts/x" }), site(), PROD)).toEqual({ action: "rewrite", pathname: "/sites/kavindu-maths/si/posts/x" });
   });

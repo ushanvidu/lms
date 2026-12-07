@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound, permanentRedirect } from "next/navigation";
-import { getLivePost, samplePostSlugs, sampleSite } from "@/lib/content/queries";
+import { getLivePost, getPreviewPost, samplePostSlugs, sampleSite } from "@/lib/content/queries";
 import { loadSiteContext, SECTION_ANCHOR } from "@/lib/content/site-context";
 import { formatDate } from "@/lib/format";
 import { RichText } from "@/lib/rich-text/render";
@@ -26,7 +26,7 @@ export async function generateStaticParams({ params }: { params: { site: string 
 export async function generateMetadata({ params }: PageProps<"/sites/[site]/[locale]/posts/[slug]">): Promise<Metadata> {
   const { site, locale, slug } = await params;
   const ctx = await loadSiteContext(site, locale);
-  const post = ctx && !ctx.localeNotFound ? await getLivePost(ctx.site.id, slug) : null;
+  const post = ctx && !ctx.localeNotFound ? await (ctx.preview ? getPreviewPost : getLivePost)(ctx.site.id, slug) : null;
   if (!ctx || !post) return {};
   return buildMetadata(ctx, { kind: "post", post });
 }
@@ -35,7 +35,8 @@ export default async function PostPage({ params }: PageProps<"/sites/[site]/[loc
   const { site, locale, slug } = await params;
   const ctx = await loadSiteContext(site, locale);
   if (!ctx || ctx.localeNotFound) notFound();
-  const post = await getLivePost(ctx.site.id, slug);
+  // The dashboard preview also shows drafts and posts scheduled for later.
+  const post = await (ctx.preview ? getPreviewPost : getLivePost)(ctx.site.id, slug);
   if (!post) notFound();
   if (ctx.redirectToUnprefixed) permanentRedirect(ctx.unprefixedHref(`/posts/${slug}`));
   const body = post.body[ctx.locale] ?? post.body[ctx.data.settings.defaultLocale] ?? Object.values(post.body)[0];

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { getPublishedSite, PLACEHOLDER_PARAM } from "@/lib/content/queries";
+import { PLACEHOLDER_PARAM, sampleSite } from "@/lib/content/queries";
 import { loadSiteContext, SECTION_ANCHOR } from "@/lib/content/site-context";
 import { FEW_SEATS } from "@/lib/content/class-view";
 import { formatDate, formatFee, formatSlot, seatsLabel } from "@/lib/format";
@@ -18,7 +18,7 @@ import { IconWhatsApp } from "@/components/site/icons";
 export const instant = false;
 
 export async function generateStaticParams({ params }: { params: { site: string } }) {
-  const site = await getPublishedSite(params.site);
+  const site = await sampleSite(params.site);
   const slugs = site?.data.classes.map((c) => c.slug) ?? [];
   return (slugs.length ? slugs : [PLACEHOLDER_PARAM]).map((slug) => ({ slug }));
 }
@@ -27,7 +27,7 @@ async function load(params: PageProps<"/sites/[site]/[locale]/classes/[slug]">["
   const { site, locale, slug } = await params;
   const ctx = await loadSiteContext(site, locale);
   const cls = ctx?.classes.find((c) => c.slug === slug);
-  return ctx && cls ? { ctx, cls, slug } : null;
+  return ctx && !ctx.localeNotFound && cls ? { ctx, cls, slug } : null;
 }
 
 export async function generateMetadata({ params }: PageProps<"/sites/[site]/[locale]/classes/[slug]">): Promise<Metadata> {
@@ -41,7 +41,7 @@ export default async function ClassPage({ params }: PageProps<"/sites/[site]/[lo
   const found = await load(params);
   if (!found) notFound();
   const { ctx, cls, slug } = found;
-  if (ctx.redirectToUnprefixed) permanentRedirect(`/classes/${slug}`);
+  if (ctx.redirectToUnprefixed) permanentRedirect(ctx.unprefixedHref(`/classes/${slug}`));
   const { t, pick } = ctx;
   const full = cls.status === "FULL";
   const target = enrolTarget(cls, ctx);

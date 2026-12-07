@@ -7,6 +7,7 @@ import { isLocale, type Locale } from "@/lib/i18n/locales";
 import type { ClassStatus, SectionKey } from "@/lib/generated/prisma/enums";
 import { lmsLoginUrl } from "@/lib/lms/links";
 import { resolveTheme, type ResolvedTheme } from "@/lib/theme/resolve";
+import { parseSiteParam, withBasePath } from "@/lib/tenancy/host";
 import { THEME_ID_BY_ENUM } from "@/lib/theme/tokens";
 
 /** URL locale segment: "default" (no prefix, the site's default language) or an explicit locale. */
@@ -78,11 +79,22 @@ export type SiteContext = {
   data: SnapshotData;
   locale: Locale;
   redirectToUnprefixed: boolean;
+  /**
+   * The URL named a language the site doesn't offer (e.g. /si on an English-only site). The
+   * layout still renders, in the default language, so the page can show the site's own 404.
+   */
+  localeNotFound: boolean;
+  /** "" normally; "/s/{slug}" under the path fallback (lib/tenancy/host.ts). */
+  basePath: string;
   t: Translate;
   pick: (value: unknown) => string;
   theme: ResolvedTheme;
   /** Localised internal path, e.g. href("/posts/x") -> "/si/posts/x" on the Sinhala page. */
   href: (path?: string) => string;
+  /** The same path in another language (language switch). */
+  hrefIn: (locale: Locale, path?: string) => string;
+  /** Path in the default language, for the redirect away from an explicit default prefix. */
+  unprefixedHref: (path: string) => string;
   teacherName: string;
   links: { whatsapp: string | null; tel: string | null; mailto: string | null; lmsLogin: string | null };
   classes: LiveClass[];
@@ -92,11 +104,12 @@ export type SiteContext = {
 
 /** Everything the layout and pages need for one site and locale. Cached reads underneath. */
 export async function loadSiteContext(siteParam: string, localeParam: string): Promise<SiteContext | null> {
-  const site = await getPublishedSite(siteParam);
+  const { slug, basePath } = parseSiteParam(siteParam);
+  const site = await getPublishedSite(slug);
   if (!site) return null;
   const { data } = site;
-  const resolved = resolveLocaleParam(localeParam, data.settings);
-  if (!resolved) return null;
+  const resolution = resolveLocaleParam(localeParam, data.settings);
+  const resolved = resolution ?? { locale: data.settings.defaultLocale, redirectToUnprefixed: false };
   const [live, posts] = await Promise.all([getLiveClassState(site.id), getLivePosts(site.id, 3)]);
   const { locale } = resolved;
   const t = createCopy(locale, data.settings.copyOverrides);
@@ -108,10 +121,14 @@ export async function loadSiteContext(siteParam: string, localeParam: string): P
     data,
     locale,
     redirectToUnprefixed: resolved.redirectToUnprefixed,
+    localeNotFound: resolution === null,
+    basePath,
     t,
     pick,
     theme: resolveTheme({ preset: THEME_ID_BY_ENUM[s.themePreset], ...s.tokenOverrides, fontPair: s.fontPair }),
-    href: (path = "/") => localePath(locale, s.defaultLocale, path),
+    href: (path = "/") => withBasePath(basePath, localePath(locale, s.defaultLocale, path)),
+    hrefIn: (other, path = "/") => withBasePath(basePath, localePath(other, s.defaultLocale, path)),
+    unprefixedHref: (path) => withBasePath(basePath, path),
     teacherName: pick(data.profile.name) || data.site.slug,
     links: {
       whatsapp: s.whatsapp ? whatsappHref(s.whatsapp, t("whatsapp.prefill")) : null,

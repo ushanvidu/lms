@@ -1,6 +1,6 @@
 # TutorSites (working name)
 
-Aries Technologies' multi-tenant platform that gives every tuition teacher a premium, SEO-friendly
+Tecla Laboratories' multi-tenant platform that gives every tuition teacher a premium, SEO-friendly
 one-page website. Architecture: [`docs/architecture.md`](docs/architecture.md). Conventions and
 decisions: [`CLAUDE.md`](CLAUDE.md).
 

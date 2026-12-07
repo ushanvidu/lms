@@ -1,17 +1,16 @@
-import { prisma } from "@/lib/db/client";
-import type { Prisma } from "@/lib/generated/prisma/client";
+import { forSite, type Prisma } from "@/lib/db/tenant";
 
 /**
- * Reads and writes behind the publish model (D7). Everything here is keyed by siteId (or, for
- * the public lookup, by the site's unique slug). Callers: lib/content/publish.ts and
- * lib/content/queries.ts. Phase 4 moves the per-site queries onto forSite(siteId).
+ * Per-site reads and writes behind the publish model (D7). Every query goes through
+ * forSite(siteId). Lookups by slug (before the site id is known) are in lib/db/platform.ts.
+ * Callers: lib/content/publish.ts and lib/content/queries.ts.
  */
 
 const assetSelect = { key: true, width: true, height: true, alt: true, blurDataUrl: true } as const;
 
 /** Everything a snapshot is built from: the live (draft) rows of one site. */
 export async function loadSiteDraft(siteId: string) {
-  return prisma.site.findUnique({
+  return forSite(siteId).site.findUnique({
     where: { id: siteId },
     select: {
       id: true,
@@ -36,14 +35,14 @@ export type SiteDraft = NonNullable<Awaited<ReturnType<typeof loadSiteDraft>>>;
 /** Assets of one site by id (portrait, result photos, gallery). Other sites' ids return nothing. */
 export async function loadAssets(siteId: string, ids: readonly string[]) {
   if (ids.length === 0) return [];
-  return prisma.asset.findMany({ where: { siteId, id: { in: [...ids] } }, select: { id: true, ...assetSelect } });
+  return forSite(siteId).asset.findMany({ where: { id: { in: [...ids] } }, select: { id: true, ...assetSelect } });
 }
 export type AssetRow = Awaited<ReturnType<typeof loadAssets>>[number];
 
 /** Store a new snapshot version and make it the published one, atomically. */
 export async function saveSnapshot(siteId: string, data: Prisma.InputJsonValue, createdById: string | null) {
-  return prisma.$transaction(async (tx) => {
-    const last = await tx.siteSnapshot.findFirst({ where: { siteId }, orderBy: { version: "desc" }, select: { version: true } });
+  return forSite(siteId).$transaction(async (tx) => {
+    const last = await tx.siteSnapshot.findFirst({ orderBy: { version: "desc" }, select: { version: true } });
     const snapshot = await tx.siteSnapshot.create({
       data: { siteId, version: (last?.version ?? 0) + 1, data, createdById },
       select: { id: true, version: true },
@@ -53,27 +52,8 @@ export async function saveSnapshot(siteId: string, data: Prisma.InputJsonValue, 
   });
 }
 
-/** Public lookup: an ACTIVE site and its published snapshot data. */
-export async function findPublishedSiteBySlug(slug: string) {
-  return prisma.site.findUnique({
-    where: { slug },
-    select: { id: true, slug: true, status: true, publishedSnapshot: { select: { data: true, version: true } } },
-  });
-}
-
-/** Published sites, newest first: sample params for build-time prerendering. */
-export async function listPublishedSiteSlugs(limit: number) {
-  const rows = await prisma.site.findMany({
-    where: { status: "ACTIVE", publishedSnapshotId: { not: null } },
-    orderBy: { updatedAt: "desc" },
-    take: limit,
-    select: { slug: true },
-  });
-  return rows.map((r) => r.slug);
-}
-
 export async function findLiveClassState(siteId: string) {
-  return prisma.class.findMany({ where: { siteId }, select: { id: true, seatsLeft: true, status: true } });
+  return forSite(siteId).class.findMany({ select: { id: true, seatsLeft: true, status: true } });
 }
 
 const postSelect = {
@@ -87,19 +67,37 @@ const postSelect = {
 } as const;
 
 /** Posts that are live now: PUBLISHED, or SCHEDULED with a publish time that has passed. */
-function livePostWhere(siteId: string, now: Date): Prisma.PostWhereInput {
-  return { siteId, status: { in: ["PUBLISHED", "SCHEDULED"] }, publishedAt: { lte: now } };
+function livePostWhere(now: Date): Prisma.PostWhereInput {
+  return { status: { in: ["PUBLISHED", "SCHEDULED"] }, publishedAt: { lte: now } };
 }
 
 export async function findLivePosts(siteId: string, now: Date, take: number) {
-  return prisma.post.findMany({ where: livePostWhere(siteId, now), orderBy: { publishedAt: "desc" }, take, select: postSelect });
+  return forSite(siteId).post.findMany({ where: livePostWhere(now), orderBy: { publishedAt: "desc" }, take, select: postSelect });
 }
 
 export async function findLivePost(siteId: string, slug: string, now: Date) {
-  return prisma.post.findFirst({ where: { ...livePostWhere(siteId, now), slug }, select: { ...postSelect, body: true } });
+  return forSite(siteId).post.findFirst({ where: { ...livePostWhere(now), slug }, select: { ...postSelect, body: true } });
 }
 
 export async function listLivePostSlugs(siteId: string, now: Date, take: number) {
-  const rows = await prisma.post.findMany({ where: livePostWhere(siteId, now), orderBy: { publishedAt: "desc" }, take, select: { slug: true } });
+  const rows = await forSite(siteId).post.findMany({ where: livePostWhere(now), orderBy: { publishedAt: "desc" }, take, select: { slug: true } });
   return rows.map((r) => r.slug);
+}
+
+/** Audit trail entry for a dashboard or system action on one site. */
+export async function writeAudit(
+  siteId: string,
+  entry: { actorId: string | null; impersonatorId?: string | null; action: string; entity: string; entityId?: string | null; diff?: Prisma.InputJsonValue },
+) {
+  await forSite(siteId).auditLog.create({
+    data: {
+      siteId,
+      actorId: entry.actorId,
+      impersonatorId: entry.impersonatorId ?? null,
+      action: entry.action,
+      entity: entry.entity,
+      entityId: entry.entityId ?? null,
+      diff: entry.diff,
+    },
+  });
 }

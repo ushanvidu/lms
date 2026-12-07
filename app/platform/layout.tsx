@@ -3,7 +3,7 @@ import { geistSans } from "@/app/fonts";
 import "@/app/globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "TutorSites by Aries Technologies", template: "%s | TutorSites" },
+  title: { default: "TutorSites by Tecla Laboratories", template: "%s | TutorSites" },
   description: "A premium one-page website for every tuition teacher in Sri Lanka.",
 };
 

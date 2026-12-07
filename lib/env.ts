@@ -46,6 +46,19 @@ export const envSchema = z
 
     // /dev/* pages (theme gallery). Always on in development; set to 1 to expose on a build (CI, axe).
     ENABLE_DEV_PAGES: z.enum(["0", "1"]).optional(),
+    // /s/{slug} path fallback on the platform host (D9). On in development and on preview hosts;
+    // set to 1 for `next start` tests. Off in production, where /s/{slug} redirects to the site.
+    ENABLE_PATH_FALLBACK: z.enum(["0", "1"]).optional(),
+
+    // Custom domains (lib/domains). "vercel" adds domains to the Vercel project through its API;
+    // "dns" checks DNS records directly (VPS hosting, local development).
+    DOMAIN_DRIVER: z.enum(["vercel", "dns"]).default("dns"),
+    DOMAINS_VERCEL_TOKEN: optionalString,
+    DOMAINS_VERCEL_PROJECT_ID: optionalString,
+    DOMAINS_VERCEL_TEAM_ID: optionalString,
+    // dns driver: where teachers point their domain. Without either, only ownership is checked.
+    DOMAIN_TARGET_IPV4: optionalString.pipe(z.ipv4().optional()),
+    DOMAIN_TARGET_CNAME: optionalString.pipe(z.string().regex(/^[a-z0-9.-]+$/, "a host name").optional()),
   })
   .superRefine((e, ctx) => {
     if (e.STORAGE_DRIVER === "r2") {
@@ -58,6 +71,11 @@ export const envSchema = z
     }
     if (Boolean(e.GOOGLE_CLIENT_ID) !== Boolean(e.GOOGLE_CLIENT_SECRET)) {
       ctx.addIssue({ code: "custom", path: ["GOOGLE_CLIENT_ID"], message: "Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither" });
+    }
+    if (e.DOMAIN_DRIVER === "vercel") {
+      for (const key of ["DOMAINS_VERCEL_TOKEN", "DOMAINS_VERCEL_PROJECT_ID"] as const) {
+        if (!e[key]) ctx.addIssue({ code: "custom", path: [key], message: `${key} is required when DOMAIN_DRIVER=vercel` });
+      }
     }
     if (e.VERCEL_ENV === "production" && e.PLATFORM_DOMAIN.includes("localhost")) {
       ctx.addIssue({ code: "custom", path: ["PLATFORM_DOMAIN"], message: "PLATFORM_DOMAIN must be the real domain in production" });
@@ -84,6 +102,12 @@ export function env(): Env {
 
 export function devPagesEnabled(e: Env): boolean {
   return e.ENABLE_DEV_PAGES === "1" || (e.NODE_ENV === "development" && e.ENABLE_DEV_PAGES !== "0");
+}
+
+/** /s/{slug} serves the site (dev, preview, opt-in) instead of redirecting to its real address. */
+export function pathFallbackEnabled(e: Env): boolean {
+  if (e.ENABLE_PATH_FALLBACK) return e.ENABLE_PATH_FALLBACK === "1";
+  return e.NODE_ENV === "development" || e.VERCEL_ENV === "preview";
 }
 
 /** http for localhost-style domains, https everywhere else. */

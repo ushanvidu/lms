@@ -31,7 +31,7 @@ export const RESERVED_SLUGS = new Set([
   "app", "www", "api", "admin", "dashboard", "mail", "email", "smtp", "static", "assets", "cdn",
   "img", "images", "media", "files", "uploads", "docs", "help", "support", "status", "blog",
   "auth", "login", "signin", "signup", "register", "account", "billing", "pay", "payments",
-  "lms", "dev", "staging", "preview", "test", "demo", "aries", "tutorsites", "s",
+  "lms", "dev", "staging", "preview", "test", "demo", "tecla", "tutorsites", "s",
 ]);
 
 export const slugSchema = z

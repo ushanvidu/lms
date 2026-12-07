@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound, permanentRedirect } from "next/navigation";
-import { getLivePost, getPublishedSite, samplePostSlugs } from "@/lib/content/queries";
+import { getLivePost, samplePostSlugs, sampleSite } from "@/lib/content/queries";
 import { loadSiteContext, SECTION_ANCHOR } from "@/lib/content/site-context";
 import { formatDate } from "@/lib/format";
 import { RichText } from "@/lib/rich-text/render";
@@ -16,7 +16,7 @@ import { Tag } from "@/components/site/ui/tag";
 export const instant = false;
 
 export async function generateStaticParams({ params }: { params: { site: string } }) {
-  const site = await getPublishedSite(params.site);
+  const site = await sampleSite(params.site);
   return (await samplePostSlugs(site?.id)).map((slug) => ({ slug }));
 }
 
@@ -31,10 +31,10 @@ export async function generateMetadata({ params }: PageProps<"/sites/[site]/[loc
 export default async function PostPage({ params }: PageProps<"/sites/[site]/[locale]/posts/[slug]">) {
   const { site, locale, slug } = await params;
   const ctx = await loadSiteContext(site, locale);
-  if (!ctx) notFound();
+  if (!ctx || ctx.localeNotFound) notFound();
   const post = await getLivePost(ctx.site.id, slug);
   if (!post) notFound();
-  if (ctx.redirectToUnprefixed) permanentRedirect(`/posts/${slug}`);
+  if (ctx.redirectToUnprefixed) permanentRedirect(ctx.unprefixedHref(`/posts/${slug}`));
   const body = post.body[ctx.locale] ?? post.body[ctx.data.settings.defaultLocale] ?? Object.values(post.body)[0];
   return (
     <SiteShell ctx={ctx} path={`/posts/${slug}`}>

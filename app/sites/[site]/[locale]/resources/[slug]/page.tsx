@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { getPublishedSite, PLACEHOLDER_PARAM } from "@/lib/content/queries";
+import { PLACEHOLDER_PARAM, sampleSite } from "@/lib/content/queries";
 import { loadSiteContext, SECTION_ANCHOR } from "@/lib/content/site-context";
 import { formatBytes } from "@/lib/format";
 import { SiteShell } from "@/components/site/chrome/site-shell";
@@ -15,7 +15,7 @@ import { Tag } from "@/components/site/ui/tag";
 export const instant = false;
 
 export async function generateStaticParams({ params }: { params: { site: string } }) {
-  const site = await getPublishedSite(params.site);
+  const site = await sampleSite(params.site);
   const slugs = site?.data.resources.map((r) => r.slug) ?? [];
   return (slugs.length ? slugs : [PLACEHOLDER_PARAM]).map((slug) => ({ slug }));
 }
@@ -24,7 +24,7 @@ async function load(params: PageProps<"/sites/[site]/[locale]/resources/[slug]">
   const { site, locale, slug } = await params;
   const ctx = await loadSiteContext(site, locale);
   const resource = ctx?.data.resources.find((r) => r.slug === slug);
-  return ctx && resource ? { ctx, resource, slug } : null;
+  return ctx && !ctx.localeNotFound && resource ? { ctx, resource, slug } : null;
 }
 
 export async function generateMetadata({ params }: PageProps<"/sites/[site]/[locale]/resources/[slug]">): Promise<Metadata> {
@@ -37,7 +37,7 @@ export default async function ResourcePage({ params }: PageProps<"/sites/[site]/
   const found = await load(params);
   if (!found) notFound();
   const { ctx, resource, slug } = found;
-  if (ctx.redirectToUnprefixed) permanentRedirect(`/resources/${slug}`);
+  if (ctx.redirectToUnprefixed) permanentRedirect(ctx.unprefixedHref(`/resources/${slug}`));
   const { t, pick } = ctx;
   return (
     <SiteShell ctx={ctx} path={`/resources/${slug}`}>

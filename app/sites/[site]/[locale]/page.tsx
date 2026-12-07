@@ -7,8 +7,8 @@ import { SECTIONS } from "@/components/site/sections";
 export default async function SiteHomePage({ params }: PageProps<"/sites/[site]/[locale]">) {
   const { site, locale } = await params;
   const ctx = await loadSiteContext(site, locale);
-  if (!ctx) notFound();
-  if (ctx.redirectToUnprefixed) permanentRedirect("/");
+  if (!ctx || ctx.localeNotFound) notFound();
+  if (ctx.redirectToUnprefixed) permanentRedirect(ctx.unprefixedHref("/"));
   return (
     <SiteShell ctx={ctx} path="/">
       {ctx.sections.map((key) => {

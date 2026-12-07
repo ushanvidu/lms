@@ -143,7 +143,7 @@ enum LeadStatus {
 // ---------------------------------------------------------------- auth
 // Better Auth core tables + admin plugin fields. Better Auth generates the ids.
 // `role` is the platform role written by the admin plugin: "user" | "admin".
-// "admin" is our SUPER_ADMIN (Aries staff); see lib/auth/roles.ts.
+// "admin" is our SUPER_ADMIN (Tecla Laboratories staff); see lib/auth/roles.ts.
 
 model User {
   id            String       @id

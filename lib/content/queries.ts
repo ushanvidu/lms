@@ -1,18 +1,12 @@
 import { cacheLife, cacheTag } from "next/cache";
-import {
-  findLiveClassState,
-  findLivePost,
-  findLivePosts,
-  findPublishedSiteBySlug,
-  listLivePostSlugs,
-  listPublishedSiteSlugs,
-  loadAssets,
-} from "@/lib/db/site-content";
+import { findLiveClassState, findLivePost, findLivePosts, listLivePostSlugs, loadAssets } from "@/lib/db/site-content";
+import { findPublishedSiteBySlug, listPublishedSiteSlugs } from "@/lib/db/platform";
 import { isSnapshotData, type LiveClassState, type PublishedPost, type PublishedPostWithBody, type SnapshotData, type SnapshotImage } from "@/lib/content/snapshot";
 import { assetUrl } from "@/lib/storage/url";
 import { localizedSchema, type Localized } from "@/lib/validation/common";
 import type { TiptapDoc } from "@/lib/rich-text/doc";
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
+import { parseSiteParam } from "@/lib/tenancy/host";
 
 /**
  * Cached reads for public sites (docs/architecture.md §5). Tags:
@@ -35,10 +29,12 @@ export async function getPublishedSite(slug: string): Promise<PublishedSite | nu
   "use cache";
   cacheLife("max");
   cacheTag(siteSlugTag(slug));
+  // The build-time placeholder is never a valid slug: answer without a database.
+  if (slug === PLACEHOLDER_PARAM) return null;
   const row = await findPublishedSiteBySlug(slug);
   if (!row) return null;
   cacheTag(siteTag(row.id));
-  // Phase 4 serves a "site unavailable" page for SUSPENDED sites; for now they are not found.
+  // SUSPENDED sites never reach the pages: proxy.ts answers with the "site unavailable" 503.
   if (row.status !== "ACTIVE" || !row.publishedSnapshot) return null;
   const data = row.publishedSnapshot.data;
   if (!isSnapshotData(data)) {
@@ -127,6 +123,19 @@ export async function sampleSiteSlugs(): Promise<string[]> {
   } catch (error) {
     console.warn("[sites] no database at build time; prerendering a placeholder only", error instanceof Error ? error.message : error);
     return [PLACEHOLDER_PARAM];
+  }
+}
+
+/**
+ * The published site behind a build-time sample param, for nested generateStaticParams. Null for
+ * the placeholder and when the database is unreachable, so builds without a database still pass.
+ */
+export async function sampleSite(siteParam: string): Promise<PublishedSite | null> {
+  if (siteParam === PLACEHOLDER_PARAM) return null;
+  try {
+    return await getPublishedSite(parseSiteParam(siteParam).slug);
+  } catch {
+    return null;
   }
 }
 

@@ -21,17 +21,19 @@ Phase 2 added `SiteSettings.copyOverrides` and changed `tokenOverrides` to `{ co
 | `app.PLATFORM_DOMAIN` | Teacher dashboard and super-admin | `app/dashboard/...` |
 | `{slug}.PLATFORM_DOMAIN` | Teacher site (301 → custom domain once it is verified) | `app/sites/{slug}/{locale}/...` |
 | verified custom domain | Teacher site (canonical) | `app/sites/{slug}/{locale}/...` |
-| `*.vercel.app`, plain `localhost` | Path fallback `/s/{slug}/...` for previews and tests *(proposed)* | same |
+| `*.vercel.app`, plain `localhost` | Path fallback `/s/{slug}/...` for previews and dev (in production it 308s to the real address) | `app/sites/~{slug}/{locale}/...` |
 
 Dev hosts (browsers resolve `*.localhost` to 127.0.0.1): `localhost:3000`, `app.localhost:3000`, `{slug}.localhost:3000`.
 
-**`proxy.ts`** (one file; logic lives in `lib/tenancy/*`):
+**`proxy.ts`** (as built in phase 4; one file doing I/O, decisions in the pure `lib/tenancy/route.ts`):
 1. Normalise the host (lowercase, strip the port) and classify it as platform / app / site.
-2. For site hosts, resolve the host to `{ siteId, slug, status, canonicalHost }` with `lib/tenancy/resolve.ts`: an in-process LRU (60 s TTL) over a Prisma lookup. Proxy can't use `'use cache'` (see the Next docs, `getting-started/proxy.md`).
-3. Redirect with 301 when the request host isn't the canonical host (subdomain → verified custom domain).
+2. For site hosts, resolve the host to `{ slug, status, published, customDomain, domainStatus }` with `lib/tenancy/resolve.ts`: an in-process LRU (30 s for hits, 10 s for misses) over `lib/db/platform.ts`. Custom domains also match their www/apex twin. Proxy can't use `'use cache'` (see the Next docs, `getting-started/proxy.md`). If the lookup fails, subdomains are still rewritten (pages are cached) and custom domains get the 503 page.
+3. Redirect with 301 (308 for non-GET) when the request host isn't the canonical host: subdomain → VERIFIED custom domain, www/apex twin → the registered domain. PENDING/FAILED domains are not served.
 4. Locale (as built in phase 3): the proxy doesn't know a site's languages, so it only maps the URL. A leading `/en`, `/si` or `/ta` becomes the `[locale]` param; any other path gets the internal value `default` (`lib/tenancy/host.ts` `sitePath`). The page resolves it (`resolveLocaleParam`): `default` → the site's `defaultLocale`; an explicit prefix equal to the default → 308 to the unprefixed URL; a locale the site hasn't enabled → 404.
 5. Rewrite to `/sites/{slug}/{locale}{path}`. `robots.txt`, `sitemap.xml` and `llms.txt` → `/sites/{slug}/<file>` route handlers.
-6. Unknown host → branded 404 (platform). Suspended site → neutral "site unavailable" page, `noindex`, HTTP 503.
+6. Unknown host, draft or never-published site → branded 404 (platform). Suspended site → neutral "site unavailable" page in en/si/ta (`lib/tenancy/unavailable.ts`), `X-Robots-Tag: noindex`, `Retry-After`, HTTP 503, sent by the proxy itself.
+6b. Path fallback: `/s/{slug}/...` on preview hosts (`*.vercel.app`), in `next dev` or with `ENABLE_PATH_FALLBACK=1` rewrites to `/sites/~{slug}/...`; the `~` tells the pages to prefix every internal link with `/s/{slug}` (`parseSiteParam`, `ctx.href`). In production it 308s to the canonical address.
+6c. Per-site 404: unknown paths (`[...rest]` catch-all), disabled locales and unknown slugs render `app/sites/[site]/[locale]/not-found.tsx` in the site's theme and language.
 7. Never rewrite `/_next/*` or static files (matcher).
 
 Public routes per site: `/`, `/posts/[slug]`, `/classes/[slug]`, `/resources/[slug]`, plus `/si/...` and `/ta/...`. Every sub-page links back to `/#classes`, `/#posts` and so on.
@@ -42,6 +44,15 @@ Public routes per site: `/`, `/posts/[slug]`, `/classes/[slug]`, `/resources/[sl
 - `app/sites/[site]/[locale]/layout.tsx`: renders `<html lang>` and the themed `<body>`. Layout and pages read `params` (`next/root-params` can't be used in the enquiry Server Action, so nothing relies on it). With Cache Components, `generateStaticParams` must return ≥ 1 entry: it lists up to 20 published slugs with `locale: "default"`, or a `__placeholder__` that renders `notFound()` when the database is unreachable at build time. Other sites and locales render on first request and are then cached. Detail pages do the same with their slugs and export `instant = false`: the whole page is URL-specific, so a navigation waits for the server instead of showing a generic shell.
 
 *(proposed)* The segment is `[site]` (the slug) rather than `[host]`, so a site reached by subdomain and by custom domain shares one cache entry and one tag.
+
+## 1b. Custom domains (as built in phase 4)
+
+- Pro plan only (`PLANS.customDomain`), site owners and super-admins only. Dashboard: `/sites/{siteId}/domain` → connect, DNS instructions, "Check now", remove.
+- `DomainProvider` (`lib/domains/types.ts`), chosen by `DOMAIN_DRIVER`:
+  - **vercel** (production): `POST /v10/projects/{id}/domains` for the domain and its www/apex twin (the twin redirects with 308), `GET /v9/.../domains/{domain}` for ownership challenges, `POST .../verify`, `GET /v6/domains/{domain}/config` for `misconfigured` and the recommended A/CNAME. The teacher sees exactly those records. Vercel issues TLS.
+  - **dns** (dev, VPS): TXT `_tutorsites-challenge.{domain}` = `tutorsites-verify={HMAC(siteId, domain)}`, plus an A (apex) or CNAME (subdomain) when `DOMAIN_TARGET_IPV4` / `DOMAIN_TARGET_CNAME` are set.
+- Status: `VERIFIED` once ownership is proven and DNS points at us (when checkable), else `PENDING`. Stored on `Site.{customDomain, domainStatus, domainCheckedAt, domainVerifiedAt}`; no migration was needed. Each change writes an audit entry, calls `updateTag('site:{id}')` and drops the proxy cache entry on that instance.
+- Validation (`lib/validation/domain.ts`): punycode, no platform subdomains, no preview hosts, no reserved TLDs (`.test`, `.localhost`, `.example`…); a domain or its twin can belong to one site only.
 
 ## 2. Folder structure
 
@@ -142,7 +153,7 @@ model User {
   emailVerified Boolean      @default(false)
   image         String?
   phone         String?
-  role          PlatformRole @default(USER)   // SUPER_ADMIN = Aries staff
+  role          PlatformRole @default(USER)   // SUPER_ADMIN = Tecla Laboratories staff
   banned        Boolean      @default(false)
   banReason     String?
   banExpires    DateTime?
@@ -526,7 +537,7 @@ Notes:
 | Seats overlay | `'use cache'` + `cacheLife('hours')` + `cacheTag('site:'+id+':seats')` | LMS webhook → `revalidateTag(tag, 'max')` |
 | Posts list and post pages | `'use cache'` + `cacheLife({ stale: 300, revalidate: 600, expire: 86400 })` + `cacheTag('site:'+id+':posts', 'site:'+id)`; the 10-minute revalidate lets scheduled posts appear even before the cron exists | Post save/publish → `updateTag`; cron → `revalidateTag(tag, 'max')` |
 | OG images, sitemap, llms.txt | cached and tagged `site:{id}` | Publish |
-| Host → site map (proxy) | in-process LRU, 60 s TTL | TTL; domain/status actions clear the local entry. Upgrade path: Vercel Runtime Cache |
+| Host → site map (proxy) | in-process LRU, 30 s hits / 10 s misses | TTL; publish and domain actions clear the local entry. Upgrade path: Vercel Runtime Cache |
 | Dashboard, API routes | dynamic, never cached; `noindex` | — |
 
 Server Actions use `updateTag` (read-your-writes for the teacher). Route Handlers (webhooks, cron) use `revalidateTag(tag, 'max')`, per Next 16 (the single-argument form is deprecated). On Vercel, tag invalidation is shared across instances.
@@ -585,10 +596,18 @@ Internal gallery (noindex) showing every component in every preset, all colourwa
 
 ## 7. Tenant isolation
 
-- `lib/db/client.ts` holds the raw `PrismaClient` (with the pg adapter, a singleton in dev). ESLint `no-restricted-imports` forbids importing it outside `lib/db/**`.
-- `lib/db/tenant.ts` exports `forSite(siteId)`: a `$extends` query extension for every tenant model. It injects `siteId` into `where` for reads, updates and deletes, and into `data` for creates, and throws on `findUnique` by id without a site match.
-- The few platform-level queries (host resolution, provisioning, super-admin) live in `lib/db/platform.ts` and are reviewed separately.
-- In phase 4, a Vitest test seeds two sites and proves that `forSite(a)` can't read, update or delete rows of site `b`.
+As built in phase 4:
+
+- `lib/db/client.ts` holds the raw `PrismaClient` (with the pg adapter, a singleton in dev). ESLint `no-restricted-imports` allows it only in `lib/db/{client,tenant,platform,rate-limit}.ts`, the auth adapter, the seed and `tests/db`.
+- `lib/db/tenant.ts` exports `forSite(siteId)`: a `$extends` query extension over every model with a `siteId` column (and `Site`, scoped by `id`). Rules (`lib/db/tenant-scope.ts`, pure and unit-tested):
+  - every filter, including unique selectors, gets `AND siteId = <scope>`; a filter or id naming another site matches nothing (update/delete then fail with P2025);
+  - creates get the siteId; a different `data.siteId` throws `TenantScopeError`;
+  - nested relation writes (`connect`, `create`… through a relation field) throw: they could attach another site's row;
+  - `Site` allows only reads and update of its own row; platform models (User, Session, RateLimit…) throw; the returned type exposes no `$queryRaw`;
+  - interactive `$transaction`s keep the scope.
+- The relation-field lists are checked against `prisma/schema.prisma` by a unit test, so a new model or relation can't slip past the extension.
+- Platform-level queries (host and slug lookups, memberships, domain fields) live in `lib/db/platform.ts` and are reviewed separately.
+- `tests/db/tenant-isolation.test.ts` (run by `npm run check`) seeds two throwaway sites in Postgres and proves that `forSite(a)` can't read, count, update, delete, upsert into, move rows to or attach rows of site `b`, also through `loadSiteDraft`, `loadAssets`, the post queries and the enquiry action.
 - *Later, optional:* Postgres RLS as a second layer (Supabase supports it). It needs per-transaction `set_config`, which interacts with the transaction pooler, so it isn't part of the initial build.
 
 ## 8. Auth and LMS handoff

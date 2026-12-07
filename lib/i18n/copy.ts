@@ -120,7 +120,7 @@ export const COPY = {
 
   // site chrome
   "faq.open": { en: "Show answer", si: "පිළිතුර බලන්න", ta: "பதிலைக் காட்டு" },
-  "footer.poweredBy": { en: "Powered by Aries Technologies", si: "Aries Technologies මගින් බලගැන්වේ", ta: "Aries Technologies வழங்கும் சேவை" },
+  "footer.poweredBy": { en: "Powered by Tecla Laboratories", si: "Tecla Laboratories මගින් බලගැන්වේ", ta: "Tecla Laboratories வழங்கும் சேவை" },
   "footer.rights": { en: "© {year} {name}. All rights reserved.", si: "© {year} {name}. සියලු හිමිකම් ඇවිරිණි.", ta: "© {year} {name}. அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை." },
   "demo.notice": {
     en: "Demo site: every person, result and contact detail here is fictional.",
@@ -246,6 +246,16 @@ export const COPY = {
   "nav.home": { en: "Home", si: "මුල් පිටුව", ta: "முகப்பு" },
   "nav.sections": { en: "Sections", si: "කොටස්", ta: "பகுதிகள்" },
   "nav.main": { en: "Main", si: "ප්‍රධාන", ta: "முதன்மை" },
+
+  // the site's own 404 page
+  "notFound.eyebrow": { en: "Page not found", si: "පිටුව හමු නොවීය", ta: "பக்கம் கிடைக்கவில்லை" },
+  "notFound.title": { en: "We couldn't find that page.", si: "ඔබ සොයන පිටුව හමු නොවීය.", ta: "நீங்கள் தேடும் பக்கம் கிடைக்கவில்லை." },
+  "notFound.body": {
+    en: "The link may be old or mistyped. Classes, timetable and contact details are on the home page.",
+    si: "සබැඳිය පැරණි හෝ වැරදි විය හැක. පන්ති, කාලසටහන සහ සම්බන්ධතා විස්තර මුල් පිටුවේ ඇත.",
+    ta: "இணைப்பு பழையதாகவோ தவறாகவோ இருக்கலாம். வகுப்புகள், நேர அட்டவணை மற்றும் தொடர்பு விவரங்கள் முகப்புப் பக்கத்தில் உள்ளன.",
+  },
+  "notFound.home": { en: "Go to the home page", si: "මුල් පිටුවට යන්න", ta: "முகப்புப் பக்கத்திற்குச் செல்லவும்" },
 } as const satisfies Record<string, Record<Locale, string>>;
 
 export type CopyKey = keyof typeof COPY;

@@ -580,4 +580,4 @@ const dilani: DemoSite = {
 
 export const DEMO_SITES: readonly DemoSite[] = [kavindu, dilani];
 
-export const DEMO_SUPER_ADMIN: DemoUser = { email: "admin.demo@example.com", name: "Aries Admin (demo)", role: "admin" };
+export const DEMO_SUPER_ADMIN: DemoUser = { email: "admin.demo@example.com", name: "Tecla Admin (demo)", role: "admin" };

@@ -148,5 +148,6 @@ export async function publishSite(siteId: string, publishedById: string | null =
   ].filter((id): id is string => Boolean(id));
   const assets = await loadAssets(siteId, assetIds);
   const data = buildSnapshotData(draft, assets);
-  return saveSnapshot(siteId, data, publishedById);
+  const snapshot = await saveSnapshot(siteId, data, publishedById);
+  return { ...snapshot, slug: draft.slug };
 }

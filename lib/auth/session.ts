@@ -10,8 +10,12 @@ export async function getSession(): Promise<AuthSession | null> {
   return auth.api.getSession({ headers: await headers() });
 }
 
-export async function requireUser(): Promise<AuthSession["user"]> {
+export async function requireSession(): Promise<AuthSession> {
   const session = await getSession();
   if (!session) redirect("/sign-in");
-  return session.user;
+  return session;
+}
+
+export async function requireUser(): Promise<AuthSession["user"]> {
+  return (await requireSession()).user;
 }

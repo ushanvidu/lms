@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // The pure builders import modules that touch the database and env; stub those edges.
 vi.mock("@/lib/db/site-content", () => ({}));
+vi.mock("@/lib/db/platform", () => ({}));
 vi.mock("@/lib/storage/url", () => ({ assetUrl: (key: string) => `/media/${key}` }));
 
 import { buildSnapshotData } from "@/lib/content/publish";

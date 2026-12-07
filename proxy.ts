@@ -1,37 +1,96 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { classifyHost, sitePath } from "@/lib/tenancy/host";
-import { devPagesEnabled, env, platformOrigins } from "@/lib/env";
+import { classifyHost, matchPathFallback, normalizeHost, sitePath } from "@/lib/tenancy/host";
+import { decideSiteRoute, type SiteHostRecord, type SiteRequest, type SiteRouteDecision } from "@/lib/tenancy/route";
+import { resolveSiteByDomain, resolveSiteBySlug } from "@/lib/tenancy/resolve";
+import { unavailableResponse } from "@/lib/tenancy/unavailable";
+import { devPagesEnabled, env, pathFallbackEnabled, platformOrigins } from "@/lib/env";
 
 /**
  * Host-based routing (docs/architecture.md §1).
  *
- * Platform and dashboard hosts are rewritten to their route groups; teacher sites to
- * /sites/{slug}/{locale}/... (lib/tenancy/host.ts sitePath). Custom-domain lookup, canonical
- * redirects, preview-deployment paths and suspended sites arrive in phase 4.
+ *   platform host    -> /platform/...; /s/{slug}/... is the path fallback (dev; redirect in production)
+ *   preview host     -> /platform/...; /s/{slug}/... always serves the site (*.vercel.app)
+ *   app. host        -> /dashboard/...
+ *   {slug}. host     -> the site, or a 301 to its verified custom domain
+ *   custom domain    -> the site when the domain is VERIFIED (www/apex twin 301s to it)
+ *   suspended site   -> neutral 503 page; unknown or unpublished -> branded 404
+ *
+ * The decision itself is pure (lib/tenancy/route.ts); this file only does I/O.
  */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const e = env();
   const { PLATFORM_DOMAIN } = e;
-  const host = classifyHost(request.headers.get("host"), PLATFORM_DOMAIN);
+  const rawHost = request.headers.get("host");
+  const host = classifyHost(rawHost, PLATFORM_DOMAIN);
   const url = request.nextUrl.clone();
   const path = url.pathname === "/" ? "" : url.pathname;
+  const base = { search: url.search, method: request.method };
 
   switch (host.kind) {
     case "platform":
+    case "preview": {
+      const fallback = matchPathFallback(url.pathname);
+      if (fallback) {
+        const enabled = host.kind === "preview" || pathFallbackEnabled(e);
+        const site = await lookup(() => resolveSiteBySlug(fallback.slug));
+        return respond(url, decide({ ...base, via: "path", host: "", pathname: fallback.rest, pathFallbackEnabled: enabled }, site, PLATFORM_DOMAIN));
+      }
       // Internal tools (/dev/themes) live outside the three product roots.
-      if ((url.pathname === "/dev" || url.pathname.startsWith("/dev/")) && devPagesEnabled(e)) return NextResponse.next();
+      if (host.kind === "platform" && (url.pathname === "/dev" || url.pathname.startsWith("/dev/")) && devPagesEnabled(e)) return NextResponse.next();
       url.pathname = `/platform${path}`;
       return NextResponse.rewrite(url);
+    }
     case "app":
       url.pathname = `/dashboard${path}`;
       return NextResponse.rewrite(url);
     case "www":
       return NextResponse.redirect(new URL(`${url.pathname}${url.search}`, platformOrigins(PLATFORM_DOMAIN).marketing), 308);
-    case "subdomain":
-      url.pathname = sitePath(host.slug, url.pathname);
-      return NextResponse.rewrite(url);
-    case "custom": // phase 4: resolve verified custom domains
+    case "subdomain": {
+      const site = await lookup(() => resolveSiteBySlug(host.slug));
+      if (site === LOOKUP_FAILED) {
+        // Database trouble: let the (cached) page render rather than take every site down.
+        return respond(url, { action: "rewrite", pathname: sitePath(host.slug, url.pathname) });
+      }
+      return respond(url, decide({ ...base, via: "subdomain", host: host.slug, pathname: url.pathname }, site, PLATFORM_DOMAIN));
+    }
+    case "custom": {
+      const domain = normalizeHost(host.domain);
+      const site = await lookup(() => resolveSiteByDomain(domain));
+      if (site === LOOKUP_FAILED) return unavailableResponse();
+      return respond(url, decide({ ...base, via: "custom", host: domain, pathname: url.pathname }, site, PLATFORM_DOMAIN));
+    }
     case "invalid":
+      return respond(url, { action: "not-found" });
+  }
+}
+
+const LOOKUP_FAILED = Symbol("lookup-failed");
+
+async function lookup(load: () => Promise<SiteHostRecord | null>): Promise<SiteHostRecord | null | typeof LOOKUP_FAILED> {
+  try {
+    return await load();
+  } catch (error) {
+    console.error("[proxy] site lookup failed", error instanceof Error ? error.message : error);
+    return LOOKUP_FAILED;
+  }
+}
+
+function decide(req: SiteRequest, site: SiteHostRecord | null | typeof LOOKUP_FAILED, platformDomain: string): SiteRouteDecision {
+  if (site === LOOKUP_FAILED) return { action: "unavailable" };
+  return decideSiteRoute(req, site, platformDomain);
+}
+
+function respond(url: URL, decision: SiteRouteDecision): Response {
+  switch (decision.action) {
+    case "rewrite":
+      url.pathname = decision.pathname;
+      return NextResponse.rewrite(url);
+    case "redirect":
+      return NextResponse.redirect(decision.location, decision.status);
+    case "unavailable":
+      return unavailableResponse();
+    case "not-found":
+      // No route matches: Next renders the branded global 404 (app/global-not-found.tsx).
       url.pathname = "/_unknown-host";
       return NextResponse.rewrite(url);
   }

@@ -6,7 +6,20 @@ export type EnquiryField = "name" | "phone" | "message";
 export type EnquiryState =
   | { status: "idle" }
   | { status: "success" }
-  | { status: "error"; error: "invalid" | "rate" | "server"; fields: EnquiryField[] };
+  | { status: "error"; error: "invalid" | "rate" | "server"; fields: EnquiryField[]; values?: FormValues };
+
+/**
+ * What the visitor typed, sent back with an error: React resets a form after its action runs, and
+ * the islands use these as the fields' defaults so nothing has to be typed again.
+ */
+export type FormValues = Partial<Record<"name" | "phone" | "classId" | "message", string>>;
 
 /** Hidden field that only bots fill in. */
 export const HONEYPOT_FIELD = "website";
+
+/** "Get it free" form for gated resources (Pro). On success the action returns the file's URL. */
+export type GateField = "name" | "phone";
+export type GateState =
+  | { status: "idle" }
+  | { status: "success"; url: string; external: boolean }
+  | { status: "error"; error: "invalid" | "rate" | "server"; fields: GateField[]; values?: FormValues };

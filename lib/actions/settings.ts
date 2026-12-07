@@ -1,8 +1,9 @@
 "use server";
 
 import { z } from "zod";
+import { themeAllowed } from "@/lib/plans";
 import { DB_NULL } from "@/lib/db/tenant";
-import { okResult, type ActionResult } from "@/lib/dashboard/action-result";
+import { errorResult, okResult, type ActionResult } from "@/lib/dashboard/action-result";
 import { afterEdit, assertOwnAssets, editorContext, parseInput, runAction } from "@/lib/dashboard/server";
 import { LOCALES } from "@/lib/i18n/locales";
 import { copyOverridesSchema } from "@/lib/validation/copy";
@@ -68,6 +69,8 @@ export async function saveTheme(siteId: string, input: unknown): Promise<ActionR
   return runAction("saveTheme", async () => {
     const ctx = await editorContext(siteId);
     const t = parseInput(themeSchema, input);
+    const site = await ctx.db.site.findUnique({ where: { id: siteId }, select: { plan: true } });
+    if (!site || !themeAllowed(site.plan, t.preset)) return errorResult("That style is part of the Pro plan.", { preset: "Part of the Pro plan" });
     const tokenOverrides = {
       colorway: t.colorway,
       ...(t.colorway === "custom" && t.primary ? { primary: t.primary } : {}),

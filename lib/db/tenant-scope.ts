@@ -32,12 +32,13 @@ export const TENANT_MODEL_RELATIONS = {
   Lead: ["site"],
   SiteSnapshot: ["site", "publishedOf"],
   AuditLog: ["site"],
+  PageViewDaily: ["site"],
 } as const satisfies Record<string, readonly string[]>;
 
 /** The Site model itself is scoped by its id. Its relation fields: */
 export const SITE_RELATIONS = [
   "publishedSnapshot", "memberships", "settings", "profile", "assets", "classes", "venues", "results",
-  "testimonials", "resources", "posts", "videos", "gallery", "faqs", "leads", "snapshots", "auditLogs",
+  "testimonials", "resources", "posts", "videos", "gallery", "faqs", "leads", "snapshots", "auditLogs", "pageViews",
 ] as const;
 
 export type TenantModelName = keyof typeof TENANT_MODEL_RELATIONS;

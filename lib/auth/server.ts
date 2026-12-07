@@ -5,6 +5,7 @@ import { admin } from "better-auth/plugins/admin";
 import { prisma } from "@/lib/db/client";
 import { env, platformOrigins } from "@/lib/env";
 import { PLATFORM_ROLES } from "@/lib/auth/roles";
+import { lmsLogin } from "@/lib/auth/lms-login-plugin";
 
 const e = env();
 const origins = platformOrigins(e.PLATFORM_DOMAIN);
@@ -13,7 +14,7 @@ const origins = platformOrigins(e.PLATFORM_DOMAIN);
  * Better Auth. Sessions belong to the dashboard host (app.PLATFORM_DOMAIN) only;
  * teacher sites never read or set auth cookies.
  *
- * Phase 7 adds the one-click handoff from the LMS (/api/provision returns a short-lived login link).
+ * One-click handoff from the LMS: /api/provision returns a single-use login link (lms-login-plugin.ts).
  */
 export const auth = betterAuth({
   appName: "TutorSites",
@@ -38,6 +39,7 @@ export const auth = betterAuth({
   rateLimit: { enabled: true, window: 60, max: 30 },
   plugins: [
     admin({ defaultRole: PLATFORM_ROLES.USER, adminRoles: [PLATFORM_ROLES.SUPER_ADMIN] }),
+    lmsLogin(),
     nextCookies(), // must stay last: lets server actions set auth cookies
   ],
 });

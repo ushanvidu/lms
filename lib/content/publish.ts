@@ -1,4 +1,5 @@
 import { loadAssets, loadSiteDraft, saveSnapshot, type AssetRow, type SiteDraft } from "@/lib/db/site-content";
+import { publishablePreset } from "@/lib/plans";
 import { DEFAULT_SECTION_ORDER } from "@/lib/content/sections";
 import { SNAPSHOT_VERSION, type SnapshotData, type SnapshotImage } from "@/lib/content/snapshot";
 import { assetUrl } from "@/lib/storage/url";
@@ -33,7 +34,8 @@ export function buildSnapshotData(draft: SiteDraft, assets: AssetRow[], now: Dat
     publishedAt: now.toISOString(),
     site: { id: draft.id, slug: draft.slug, plan: draft.plan, isDemo: draft.isDemo },
     settings: {
-      themePreset: s?.themePreset ?? "SCHOLAR",
+      // A Basic site can't publish a Pro theme (lib/plans.ts): it falls back to the plan's first theme.
+      themePreset: publishablePreset(draft.plan, s?.themePreset ?? "SCHOLAR"),
       tokenOverrides: tokenOverridesSchema.safeParse(s?.tokenOverrides).data ?? {},
       copyOverrides: copyOverridesSchema.safeParse(s?.copyOverrides).data ?? {},
       fontPair: s?.fontPair ?? null,

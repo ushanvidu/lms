@@ -239,6 +239,22 @@ export const COPY = {
   "resource.type.OTHER": { en: "File", si: "ගොනුව", ta: "கோப்பு" },
   "resource.open": { en: "Open", si: "විවෘත කරන්න", ta: "திறக்கவும்" },
   "resource.request": { en: "Ask for it on WhatsApp", si: "WhatsApp හරහා ඉල්ලන්න", ta: "WhatsApp இல் கேளுங்கள்" },
+  "resource.unlock": { en: "Get it free", si: "නොමිලේ ලබාගන්න", ta: "இலவசமாகப் பெறுங்கள்" },
+
+  // download form for gated resources (Pro)
+  "gate.title": { en: "Get this resource", si: "මෙම සම්පත ලබාගන්න", ta: "இந்த வளத்தைப் பெறுங்கள்" },
+  "gate.lede": {
+    en: "Leave your name and phone number and the download is yours straight away.",
+    si: "ඔබේ නම සහ දුරකථන අංකය ලබා දුන් වහාම බාගත කළ හැක.",
+    ta: "உங்கள் பெயரையும் தொலைபேசி எண்ணையும் தந்தவுடன் பதிவிறக்கலாம்.",
+  },
+  "gate.submit": { en: "Get the download", si: "බාගැනීම ලබාගන්න", ta: "பதிவிறக்கத்தைப் பெறுங்கள்" },
+  "gate.ready": { en: "Thank you! Your download is ready.", si: "ස්තූතියි! ඔබේ බාගැනීම සූදානම්.", ta: "நன்றி! உங்கள் பதிவிறக்கம் தயார்." },
+  "gate.privacy": {
+    en: "We may contact you about classes. Your number is never shared.",
+    si: "පන්ති ගැන අපි ඔබව සම්බන්ධ කර ගැනීමට ඉඩ ඇත. ඔබේ අංකය කිසිවිටෙක බෙදා නොගනිමු.",
+    ta: "வகுப்புகள் பற்றி உங்களைத் தொடர்புகொள்ளலாம். உங்கள் எண் ஒருபோதும் பகிரப்படாது.",
+  },
   "post.kind.NEWS": { en: "News", si: "පුවත්", ta: "செய்தி" },
   "post.kind.ARTICLE": { en: "Article", si: "ලිපිය", ta: "கட்டுரை" },
   "post.kind.ANNOUNCEMENT": { en: "Announcement", si: "නිවේදනය", ta: "அறிவிப்பு" },

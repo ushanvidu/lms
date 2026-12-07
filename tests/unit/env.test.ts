@@ -21,6 +21,7 @@ describe("parseEnv", () => {
 
   it("treats empty optional values as unset", () => {
     expect(parseEnv({ ...base, GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", DIRECT_URL: "" }).GOOGLE_CLIENT_ID).toBeUndefined();
+    expect(parseEnv({ ...base, LMS_HMAC_SECRET: "" }).LMS_HMAC_SECRET).toBeUndefined();
   });
 
   it.each([
@@ -28,6 +29,7 @@ describe("parseEnv", () => {
     [{ DATABASE_URL: "mysql://u:p@h/db" }, "DATABASE_URL"],
     [{ PLATFORM_DOMAIN: "https://tutorsites.lk" }, "PLATFORM_DOMAIN"],
     [{ STORAGE_DRIVER: "r2" }, "R2_BUCKET"],
+    [{ LMS_HMAC_SECRET: "too-short" }, "LMS_HMAC_SECRET"],
     [{ LMS_DRIVER: "http" }, "LMS_BASE_URL"],
     [{ GOOGLE_CLIENT_ID: "id-only" }, "GOOGLE_CLIENT_ID"],
     [{ VERCEL_ENV: "production" }, "PLATFORM_DOMAIN"],

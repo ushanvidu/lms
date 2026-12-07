@@ -354,7 +354,7 @@ function PdfField({ siteId, fileUrl }: { siteId: string; fileUrl: string | null 
   );
 }
 
-function ResourceForm({ siteId, id, values, fileUrl, onDone }: { siteId: string; id: string | null; values: ResourceValues; fileUrl: string | null; onDone: () => void }) {
+function ResourceForm({ siteId, id, values, fileUrl, gating, onDone }: { siteId: string; id: string | null; values: ResourceValues; fileUrl: string | null; gating: boolean; onDone: () => void }) {
   const { defaultLocale } = useSiteLocales();
   const schema = useMemo(() => resourceSchema(defaultLocale), [defaultLocale]);
   const api = useEditorForm(schema, values, (v) => saveResource(siteId, id, v), { onSaved: onDone });
@@ -370,13 +370,18 @@ function ResourceForm({ siteId, id, values, fileUrl, onDone }: { siteId: string;
           <SelectField name="type" label="Kind" options={opts(["PDF", "DOC", "IMAGE", "LINK", "OTHER"] as const, (v) => ({ PDF: "PDF", DOC: "Document", IMAGE: "Image", LINK: "Web link", OTHER: "Other" })[v])} />
         </div>
       ) : null}
-      <SwitchField name="gated" label="Ask for a phone number first" hint="Visitors send you a WhatsApp message to get it, so you collect leads." />
+      <SwitchField
+        name="gated"
+        label="Ask for a phone number first"
+        hint={gating ? "Visitors leave their name and phone number, then download it. They appear in Enquiries." : "On Basic, visitors ask for it on WhatsApp. On Pro, they leave their name and phone number and download it straight away."}
+      />
       <TextField name="slug" label="Web address (optional)" placeholder="2024-al-model-paper" />
     </EditorForm>
   );
 }
 
-export function ResourcesEditor({ siteId, items }: { siteId: string; items: Item<ResourceValues>[] }) {
+/** `gating`: the plan includes the "get it free" form (lib/plans.ts). */
+export function ResourcesEditor({ siteId, items, gating }: { siteId: string; items: Item<ResourceValues>[]; gating: boolean }) {
   const { defaultLocale } = useSiteLocales();
   return (
     <CollectionEditor
@@ -391,7 +396,7 @@ export function ResourcesEditor({ siteId, items }: { siteId: string; items: Item
       }))}
       renderForm={(id, close) => {
         const item = items.find((i) => i.id === id);
-        return <ResourceForm siteId={siteId} id={id} values={item?.values ?? EMPTY_RESOURCE} fileUrl={item?.fileUrl ?? null} onDone={close} />;
+        return <ResourceForm siteId={siteId} id={id} values={item?.values ?? EMPTY_RESOURCE} fileUrl={item?.fileUrl ?? null} gating={gating} onDone={close} />;
       }}
       emptyText="No resources yet. Share past papers, notes or useful links."
     />

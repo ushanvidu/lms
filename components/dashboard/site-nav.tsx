@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3Icon,
   BookOpenIcon,
   FileTextIcon,
   GlobeIcon,
@@ -33,6 +34,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "", label: "Overview", icon: HomeIcon },
       { href: "/leads", label: "Enquiries", icon: InboxIcon },
+      { href: "/analytics", label: "Analytics", icon: BarChart3Icon },
     ],
   },
   {

@@ -3,7 +3,7 @@
  * for the session cookie: a forged or expired cookie still gets through here and is rejected by
  * requireUser()/requireSiteAccess() on the server, which remain the real checks.
  */
-const PUBLIC_DASHBOARD_PATHS = new Set(["/sign-in", "/sign-up", "/robots.txt"]);
+const PUBLIC_DASHBOARD_PATHS = new Set(["/sign-in", "/sign-up", "/welcome", "/robots.txt"]);
 
 export function dashboardSignInRedirect(pathname: string, method: string, hasSessionCookie: boolean): string | null {
   if (hasSessionCookie) return null;

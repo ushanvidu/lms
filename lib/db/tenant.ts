@@ -56,6 +56,7 @@ export type TenantDb = Pick<
   | "lead"
   | "siteSnapshot"
   | "auditLog"
+  | "pageViewDaily"
   | "$transaction"
 >;
 

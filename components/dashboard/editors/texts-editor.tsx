@@ -45,6 +45,7 @@ const GROUP_LABEL: Record<string, string> = {
   faq: "Questions",
   contact: "Contact",
   form: "Enquiry form",
+  gate: "Download form (Pro)",
   whatsapp: "WhatsApp",
   view: "Links",
   footer: "Footer",

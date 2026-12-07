@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { classifyHost, matchDetailPath, matchPathFallback, normalizeHost, siteNotFoundPath, sitePath } from "@/lib/tenancy/host";
 import { decideSiteRoute, type SiteHostRecord, type SiteRequest, type SiteRouteDecision } from "@/lib/tenancy/route";
 import { hasDetailSlug, resolveSiteByDomain, resolveSiteBySlug } from "@/lib/tenancy/resolve";
@@ -6,6 +6,8 @@ import { unavailableResponse } from "@/lib/tenancy/unavailable";
 import { devPagesEnabled, env, pathFallbackEnabled, platformOrigins } from "@/lib/env";
 import { PREVIEW_COOKIE, verifyPreview } from "@/lib/preview/token";
 import { getSessionCookie } from "better-auth/cookies";
+import { colomboDay, countablePageView } from "@/lib/analytics/page-view";
+import { recordPageView } from "@/lib/db/platform";
 import { dashboardSignInRedirect } from "@/lib/auth/guard";
 
 /**
@@ -26,7 +28,7 @@ import { dashboardSignInRedirect } from "@/lib/auth/guard";
  *
  * The decision itself is pure (lib/tenancy/route.ts); this file only does I/O.
  */
-export async function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const e = env();
   const { PLATFORM_DOMAIN } = e;
   const rawHost = request.headers.get("host");
@@ -70,13 +72,17 @@ export async function proxy(request: NextRequest) {
       const decision = decide({ ...base, via: "subdomain", host: host.slug, pathname: url.pathname, preview }, site, PLATFORM_DOMAIN);
       // Draft content: no slug check (classes and posts may not be published yet), never cached.
       if (preview) return respond(url, decision, { noindex: true, privateNoStore: true });
-      return respond(url, await checkDetail(decision, site, url.pathname));
+      const checked = await checkDetail(decision, site, url.pathname);
+      countView(event, request, host.slug, checked);
+      return respond(url, checked);
     }
     case "custom": {
       const domain = normalizeHost(host.domain);
       const site = await lookup(() => resolveSiteByDomain(domain));
       if (site === LOOKUP_FAILED) return unavailableResponse();
-      return respond(url, await checkDetail(decide({ ...base, via: "custom", host: domain, pathname: url.pathname }, site, PLATFORM_DOMAIN), site, url.pathname));
+      const checked = await checkDetail(decide({ ...base, via: "custom", host: domain, pathname: url.pathname }, site, PLATFORM_DOMAIN), site, url.pathname);
+      if (site) countView(event, request, site.slug, checked);
+      return respond(url, checked);
     }
     case "invalid":
       return respond(url, { action: "not-found" });
@@ -84,6 +90,14 @@ export async function proxy(request: NextRequest) {
 }
 
 const LOOKUP_FAILED = Symbol("lookup-failed");
+
+/** Analytics (lib/analytics): count served pages after the response, never delaying it. */
+function countView(event: NextFetchEvent, request: NextRequest, slug: string, decision: SiteRouteDecision): void {
+  if (decision.action !== "rewrite" || decision.notFound) return;
+  const path = countablePageView(request.method, request.nextUrl.pathname, request.headers);
+  if (!path) return;
+  event.waitUntil(recordPageView(slug, colomboDay(new Date()), path).catch((error: unknown) => console.error("[proxy] page view not counted", error instanceof Error ? error.message : error)));
+}
 
 async function lookup(load: () => Promise<SiteHostRecord | null>): Promise<SiteHostRecord | null | typeof LOOKUP_FAILED> {
   try {

@@ -1,6 +1,7 @@
 "use server";
 
 import { unstable_rethrow } from "next/navigation";
+import { themeAllowed } from "@/lib/plans";
 import { requireSession } from "@/lib/auth/session";
 import { draftHeadline } from "@/lib/content/headline";
 import { DEFAULT_SECTION_ORDER } from "@/lib/content/sections";
@@ -40,6 +41,8 @@ export async function createSite(input: unknown): Promise<ActionResult> {
 
     const owned = (await listSitesForUser(session.user.id)).filter((m) => m.role === "OWNER").length;
     if (owned >= MAX_OWNED_SITES && !isSuperAdmin(session.user)) return errorResult(`You already have ${owned} sites. Contact support to add another.`);
+    // New sites start on Basic (plans are bought in the LMS, which provisions Pro sites itself).
+    if (!themeAllowed("BASIC", v.preset)) return errorResult("That style is part of the Pro plan.", { preset: "Part of the Pro plan" });
     if (await isSlugTaken(v.slug)) return errorResult("That address is taken.", { slug: "Already taken. Try adding your town or subject." });
 
     const locales = LOCALES.filter((l) => v.enabledLocales.includes(l));

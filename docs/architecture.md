@@ -239,6 +239,7 @@ model Site {
   leads        Lead[]
   snapshots    SiteSnapshot[] @relation("SiteSnapshots")
   auditLogs    AuditLog[]
+  pageViews    PageViewDaily[]                    // phase 7
 }
 
 model Membership {
@@ -502,6 +503,15 @@ model AuditLog {
   @@index([siteId, createdAt])
 }
 
+model PageViewDaily {                      // phase 7 analytics: views per site, Sri Lanka day and path
+  siteId String
+  day    DateTime @db.Date
+  path   String                             // as requested, locale prefix included
+  views  Int      @default(0)
+  @@id([siteId, day, path])
+  @@index([siteId, day])
+}
+
 model WebhookEvent {                       // replay protection for /api/provision and /api/lms/webhook
   id         String   @id                  // event id / nonce from the signed payload
   source     String
@@ -622,20 +632,58 @@ As built in phase 4:
 - `tests/db/tenant-isolation.test.ts` (run by `npm run check`) seeds two throwaway sites in Postgres and proves that `forSite(a)` can't read, count, update, delete, upsert into, move rows to or attach rows of site `b`, also through `loadSiteDraft`, `loadAssets`, the post queries and the enquiry action.
 - *Later, optional:* Postgres RLS as a second layer (Supabase supports it). It needs per-transaction `set_config`, which interacts with the transaction pooler, so it isn't part of the initial build.
 
-## 8. Auth and LMS handoff
+## 8. Auth and LMS handoff (as built in phase 7)
 
-- Better Auth with Prisma adapter, email + password, Google, the `admin` plugin (super-admin, ban/suspend users, impersonation with `impersonatedBy` on the session) and a one-time-token flow.
+- Better Auth with Prisma adapter, email + password, Google, the `admin` plugin (super-admin, ban/suspend users, impersonation with `impersonatedBy` on the session) and the one-click LMS sign-in (`lib/auth/lms-login-plugin.ts`).
 - Session cookies are scoped to `app.PLATFORM_DOMAIN` only. Teacher sites never see sessions.
-- `POST /api/provision` is HMAC-signed with a timestamp and nonce; replays are rejected via `WebhookEvent`. It is idempotent on `externalId`: it creates or reuses the User, Site, Membership(OWNER) and default content, then returns `{ dashboardUrl, loginUrl }`, where `loginUrl` is a one-time login link that expires in about 10 minutes.
 
-## 9. Plans
+**Signed calls from the LMS.** Both endpoints take JSON with three headers:
+
+```
+X-TutorSites-Timestamp: <unix seconds>           (±300 s of our clock)
+X-TutorSites-Nonce:     <16–128 chars [A-Za-z0-9_-], unique per request>
+X-TutorSites-Signature: v1=<hex HMAC-SHA256(LMS_HMAC_SECRET, "v1:{timestamp}:{nonce}:{raw body}")>
+```
+
+Each nonce is recorded once in `WebhookEvent` (`{source}:{nonce}`, pruned after 24 h), so a replay gets 409. Errors: 401 `missing|stale|bad-nonce|bad-signature`, 503 `not-configured`, 413 body > 256 KB, 422 `{ fields }`. Every response is `no-store`.
+
+**`POST /api/provision`**: `{ externalId, name, email, phone?, plan: "BASIC"|"PRO", locale?: "en"|"si"|"ta", slug? }`.
+- New `externalId`: finds the user by email (409 if that email belongs to another `externalId` or is banned) or creates one (email marked verified, no password), creates a DRAFT site (Scholar, the teacher's phone as WhatsApp, every section on, name in the chosen language) with an OWNER membership, imports the teacher's LMS classes as drafts, audits `lms.provision`, and answers **201**.
+- Known `externalId`: updates the plan if it changed (`lms.plan`) and answers **200**. Nothing else is overwritten.
+- Both return `{ created, siteId, slug, plan, dashboardUrl, siteUrl, loginUrl, loginExpiresAt }`.
+- `loginUrl` = `app.{domain}/welcome#t={token}&next=/sites/{id}`. The token sits in the fragment (never sent to servers or logged), is stored hashed in `Verification`, works **once** and for **10 minutes**. The welcome page POSTs it to `/api/auth/lms-login` (link previewers only GET, so they can't use it up), which sets the session cookie and opens the site.
+
+**`POST /api/lms/webhook`**: `{ events: [...] }` (1–100), each one of:
+- `class.updated { teacherExternalId, lmsClassId, seatsTotal?, seatsLeft?, status?: OPEN|FULL|CLOSED }`
+- `class.removed { teacherExternalId, lmsClassId }` → status CLOSED
+- `plan.changed { teacherExternalId, plan }`
+
+Answers `{ results: [{ index, status: "applied"|"ignored", reason? }] }`; unknown teachers/classes are `ignored`. Seats always follow the LMS; status does too, except that a DRAFT class stays a draft. Only real changes are written and audited (`lms.class.updated`, …). Seats revalidate `site:{id}:seats`, plan changes `site:{id}` (`revalidateTag(…, 'max')`: the first view after the change may still be the old page).
+
+**Adapter** (`lib/lms`): `LmsAdapter { getLoginUrl(), getEnrollUrl(lmsClassId), listClasses(teacherExternalId) }`, chosen by `LMS_DRIVER`. `mock` builds links from `LMS_BASE_URL` and lists two fictional "(sample)" classes outside production (none in production). `http` builds the same links; `listClasses` throws `LmsUnavailableError` until the LMS API is shared. The dashboard's **Sync from LMS** (Classes page, LMS-linked sites only) imports new classes as drafts and refreshes seats.
+
+## 9. Plans (as built in phase 7)
 
 `lib/plans.ts` is the single source of truth:
 
 ```ts
-BASIC: { customDomain: false, themes: ['scholar', 'bright-minds'], poweredByFooter: true,  gatedResources: false, analytics: false }
-PRO:   { customDomain: true,  themes: 'all',                       poweredByFooter: false, gatedResources: true,  analytics: true  }
+BASIC: { customDomain: false, themes: ["SCHOLAR", "BRIGHT_MINDS"], poweredByLink: true,  gatedResources: false, analytics: false }
+PRO:   { customDomain: true,  themes: all four,                    poweredByLink: false, gatedResources: true,  analytics: true  }
 ```
+
+| Feature | Checked | Takes effect |
+|---|---|---|
+| Custom domain | domain actions (owner + plan) | at once; a verified domain keeps working after a downgrade until removed |
+| Themes | saving the theme, onboarding, **publish** (`publishablePreset`: a Basic site on a Pro theme is published in Scholar) | at the next publish |
+| Footer credit | publish (snapshot `data.site.plan`) | at the next publish |
+| Resource gate | public page (live `PublishedSite.plan`) + the `requestResource` action | at once |
+| Analytics | dashboard page | at once (views are counted for every plan) |
+
+**Resource gate (Pro).** A gated resource's button opens its page, where a name + phone form (honeypot, rate limits 10/10 min per visitor and 200/h per site) creates a `RESOURCE_DOWNLOAD` lead, increments `downloadCount` and reveals the file link. Gating collects leads; it does not hide the file. On Basic, gated resources are requested on WhatsApp.
+
+**Analytics.** `proxy.ts` counts page views after the response (`event.waitUntil`) into `PageViewDaily(siteId, day, path, views)`: Sri Lanka day, path as requested (locale prefix included), one upsert per view. Counted: GET page loads and in-site navigations; not counted: prefetches, known bots and link previewers, files, `/og`, 404s, redirects, drafts/previews. No cookies, IPs or visitor ids are stored. The dashboard shows 30 days of views per day (CSS bars + a screen-reader table), the change against the previous 30 days, top 10 pages, and enquiries/downloads.
+
+**Payments.** Billing stays in the LMS (D4). `lib/payments` has a `PaymentProvider { id, upgradeUrl(site, target) }` interface; the only provider, `lmsBilling`, links to `{LMS_BASE_URL}/billing/upgrade?plan=pro&teacher={externalId}` (no link without `LMS_BASE_URL`). The LMS then sends `plan.changed`.
 
 ## 10. Dependencies
 

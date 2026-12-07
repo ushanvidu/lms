@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useWatch, useFormContext } from "react-hook-form";
 import { AlertTriangleIcon, CheckIcon } from "lucide-react";
 import type { z } from "zod";
@@ -10,6 +11,7 @@ import { FONT_PAIRS } from "@/lib/theme/font-pairs";
 import { resolveTheme } from "@/lib/theme/resolve";
 import { THEME_ID_BY_ENUM, type FontPairId } from "@/lib/theme/tokens";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { EditorForm, useEditorForm, useFieldError } from "@/components/dashboard/form/editor-form";
@@ -23,11 +25,11 @@ type PresetEnum = (typeof THEME_PRESET_ENUMS)[number];
  * teacher's main colour. Colours are always made readable on the site (D17); the warnings below
  * say when and how a chosen colour was adjusted.
  */
-export function ThemeEditor({ siteId, values }: { siteId: string; values: ThemeValues }) {
+export function ThemeEditor({ siteId, values, allowed, lockedNote }: { siteId: string; values: ThemeValues; allowed: readonly PresetEnum[]; lockedNote?: ReactNode }) {
   const api = useEditorForm(themeSchema, values, (v) => saveTheme(siteId, v));
   return (
     <EditorForm api={api}>
-      <PresetPicker />
+      <PresetPicker allowed={allowed} lockedNote={lockedNote} />
       <ColorPicker />
       <FontPicker />
       <ThemeCheck />
@@ -35,7 +37,7 @@ export function ThemeEditor({ siteId, values }: { siteId: string; values: ThemeV
   );
 }
 
-function PresetPicker() {
+function PresetPicker({ allowed, lockedNote }: { allowed: readonly PresetEnum[]; lockedNote?: ReactNode }) {
   const { setValue } = useFormContext<ThemeValues>();
   const preset = useWatch<ThemeValues, "preset">({ name: "preset" });
   return (
@@ -49,18 +51,22 @@ function PresetPicker() {
             const t = PRESETS[THEME_ID_BY_ENUM[p]];
             const c = t.colorways[0].colors;
             const on = preset === p;
+            const locked = !allowed.includes(p);
             return (
               <button
                 key={p}
                 type="button"
                 role="radio"
                 aria-checked={on}
+                aria-disabled={locked || undefined}
+                disabled={locked && !on}
                 onClick={() => {
+                  if (locked) return;
                   setValue("preset", p, { shouldDirty: true });
                   setValue("colorway", PRESETS[THEME_ID_BY_ENUM[p]].colorways[0].id, { shouldDirty: true });
                   setValue("fontPair", PRESETS[THEME_ID_BY_ENUM[p]].defaultFontPair, { shouldDirty: true });
                 }}
-                className={cn("overflow-hidden rounded-lg border text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", on && "ring-2 ring-primary")}
+                className={cn("overflow-hidden rounded-lg border text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60", on && "ring-2 ring-primary")}
               >
                 <div className="flex h-16 items-end gap-2 p-3" style={{ background: c.bg, color: c.text }}>
                   <span className="text-lg font-semibold">Aa</span>
@@ -73,12 +79,13 @@ function PresetPicker() {
                     <p className="text-sm font-medium">{t.name}</p>
                     <p className="text-xs text-muted-foreground">{t.description}</p>
                   </div>
-                  {on ? <CheckIcon className="size-4 text-primary" aria-hidden /> : null}
+                  {locked ? <Badge variant="warning">Pro</Badge> : on ? <CheckIcon className="size-4 text-primary" aria-hidden /> : null}
                 </div>
               </button>
             );
           })}
         </div>
+        {lockedNote && allowed.length < THEME_PRESET_ENUMS.length ? <div className="mt-4">{lockedNote}</div> : null}
       </CardContent>
     </Card>
   );

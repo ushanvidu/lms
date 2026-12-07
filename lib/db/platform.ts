@@ -56,14 +56,14 @@ export async function findSiteHostByDomains(domains: string[]) {
 
 /** Any site by slug, whatever its status (dashboard preview, after the preview cookie is checked). */
 export async function findSiteBySlug(slug: string) {
-  return prisma.site.findUnique({ where: { slug }, select: { id: true, slug: true, customDomain: true, domainStatus: true } });
+  return prisma.site.findUnique({ where: { slug }, select: { id: true, slug: true, plan: true, customDomain: true, domainStatus: true } });
 }
 
 /** Public lookup: a site and its published snapshot data. */
 export async function findPublishedSiteBySlug(slug: string) {
   return prisma.site.findUnique({
     where: { slug },
-    select: { id: true, slug: true, status: true, customDomain: true, domainStatus: true, publishedSnapshot: { select: { data: true, version: true } } },
+    select: { id: true, slug: true, status: true, plan: true, customDomain: true, domainStatus: true, publishedSnapshot: { select: { data: true, version: true } } },
   });
 }
 
@@ -133,6 +133,11 @@ export async function isSlugTaken(slug: string): Promise<boolean> {
 export type NewSiteInput = {
   slug: string;
   ownerId: string;
+  /** LMS provisioning: the teacher's LMS id (idempotency key) and the plan they bought. */
+  externalId?: string;
+  plan?: SitePlan;
+  /** Audit action, "site.create" (onboarding) or "lms.provision". */
+  auditAction?: string;
   settings: Omit<Prisma.SiteSettingsUncheckedCreateInput, "siteId">;
   profile: Omit<Prisma.TeacherProfileUncheckedCreateInput, "siteId">;
 };
@@ -143,13 +148,75 @@ export type NewSiteInput = {
  */
 export async function createSiteWithOwner(input: NewSiteInput) {
   return prisma.$transaction(async (tx) => {
-    const site = await tx.site.create({ data: { slug: input.slug }, select: { id: true, slug: true } });
+    const site = await tx.site.create({ data: { slug: input.slug, externalId: input.externalId, plan: input.plan }, select: { id: true, slug: true } });
     await tx.membership.create({ data: { siteId: site.id, userId: input.ownerId, role: "OWNER" } });
     await tx.siteSettings.create({ data: { ...input.settings, siteId: site.id } });
     await tx.teacherProfile.create({ data: { ...input.profile, siteId: site.id } });
-    await tx.auditLog.create({ data: { siteId: site.id, actorId: input.ownerId, action: "site.create", entity: "Site", entityId: site.id } });
+    await tx.auditLog.create({ data: { siteId: site.id, actorId: input.ownerId, action: input.auditAction ?? "site.create", entity: "Site", entityId: site.id, diff: input.plan ? { plan: input.plan } : undefined } });
     return site;
   });
+}
+
+// ---------------------------------------------------------------- LMS (phase 7)
+
+/** A provisioned site and its owner, by the teacher's LMS id. */
+export async function findSiteByExternalId(externalId: string) {
+  return prisma.site.findUnique({
+    where: { externalId },
+    select: { id: true, slug: true, plan: true, status: true, customDomain: true, domainStatus: true, memberships: { where: { role: "OWNER" }, take: 1, select: { userId: true } } },
+  });
+}
+
+/** The user an LMS teacher maps to: by LMS id first, then by email (an account made before provisioning). */
+export async function findUserForTeacher(externalId: string, email: string) {
+  return (
+    (await prisma.user.findUnique({ where: { externalId }, select: { id: true, externalId: true, email: true, banned: true } })) ??
+    (await prisma.user.findUnique({ where: { email }, select: { id: true, externalId: true, email: true, banned: true } }))
+  );
+}
+
+export async function setUserLmsFields(userId: string, data: { externalId: string; phone?: string | null }) {
+  await prisma.user.update({ where: { id: userId }, data: { externalId: data.externalId, ...(data.phone ? { phone: data.phone } : {}) } });
+}
+
+/** Slugs starting with `base`, to make a new one unique in one query. */
+export async function slugsStartingWith(base: string): Promise<Set<string>> {
+  const rows = await prisma.site.findMany({ where: { slug: { startsWith: base } }, select: { slug: true } });
+  return new Set(rows.map((r) => r.slug));
+}
+
+export async function updateSitePlan(siteId: string, plan: SitePlan) {
+  return prisma.site.update({ where: { id: siteId }, data: { plan }, select: { id: true, slug: true, customDomain: true } });
+}
+
+/**
+ * Remember a signed request's nonce. False when it was seen before (a replay). Old rows are pruned
+ * here now and then (every ~50th call), so the table stays small without a scheduled job.
+ */
+export async function recordWebhookNonce(source: string, nonce: string): Promise<boolean> {
+  try {
+    await prisma.webhookEvent.create({ data: { id: `${source}:${nonce}`, source } });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && (error as { code: unknown }).code === "P2002") return false;
+    throw error;
+  }
+  if (Math.random() < 0.02) await prisma.webhookEvent.deleteMany({ where: { receivedAt: { lt: new Date(Date.now() - 24 * 3_600_000) } } });
+  return true;
+}
+
+/** Platform audit entry (no site actor: the LMS or the system). */
+export async function writePlatformAudit(siteId: string | null, action: string, entity: string, entityId: string | null, diff?: Prisma.InputJsonValue) {
+  await prisma.auditLog.create({ data: { siteId, action, entity, entityId, diff } });
+}
+
+// ---------------------------------------------------------------- analytics (phase 7)
+
+/** +1 view for a site's path on a Sri Lanka day; one statement, keyed by the host's slug. */
+export async function recordPageView(slug: string, day: string, path: string): Promise<void> {
+  await prisma.$executeRaw`
+    INSERT INTO "PageViewDaily" ("siteId", "day", "path", "views")
+    SELECT "id", ${day}::date, ${path}, 1 FROM "Site" WHERE "slug" = ${slug} AND "status" = 'ACTIVE'
+    ON CONFLICT ("siteId", "day", "path") DO UPDATE SET "views" = "PageViewDaily"."views" + 1`;
 }
 
 // ---------------------------------------------------------------- super-admin

@@ -40,7 +40,8 @@ export const envSchema = z
 
     LMS_DRIVER: z.enum(["mock", "http"]).default("mock"),
     LMS_BASE_URL: optionalString.pipe(z.url().optional()),
-    LMS_HMAC_SECRET: optionalString,
+    /** Shared with the LMS for signed calls (lib/lms/signature.ts); at least 32 characters. */
+    LMS_HMAC_SECRET: optionalString.pipe(z.string().min(32, "LMS_HMAC_SECRET must be at least 32 characters").optional()),
 
     SEED_DEMO_PASSWORD: optionalString,
 

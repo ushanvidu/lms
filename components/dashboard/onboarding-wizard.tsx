@@ -14,7 +14,8 @@ import { SUBJECT_PRESETS } from "@/lib/content/subjects";
 import { PRESETS } from "@/lib/theme/presets";
 import { THEME_ID_BY_ENUM } from "@/lib/theme/tokens";
 import { slugify } from "@/lib/dashboard/slug";
-import { DISTRICTS, onboardingSchema, THEME_PRESET_ENUMS, type OnboardingInput } from "@/lib/validation/dashboard";
+import { DISTRICTS, onboardingSchema, type OnboardingInput } from "@/lib/validation/dashboard";
+import { PLANS } from "@/lib/plans";
 import { emptyLocalized } from "@/lib/dashboard/form-values";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,7 +37,7 @@ const STEPS: Step[] = [
   { title: "Your name and address", description: "How parents will find and remember you.", fields: ["defaultLocale", "enabledLocales", "name", "slug"] },
   { title: "What you teach", description: "Pick your subjects and the levels you teach.", fields: ["subjects", "levels"] },
   { title: "Where you teach", description: "Your town appears in your Google title, e.g. “Maths classes in Matara”.", fields: ["town", "district"] },
-  { title: "Your look", description: "You can change colours and fonts any time.", fields: ["preset", "colorway"] },
+  { title: "Your look", description: "You can change colours and fonts any time. Pro adds two more styles.", fields: ["preset", "colorway"] },
   { title: "WhatsApp", description: "The main button on your site opens a WhatsApp chat with you.", fields: ["whatsapp"] },
 ];
 
@@ -281,7 +282,7 @@ function LookStep() {
   const [preset, colorway] = useWatch({ control: form.control, name: ["preset", "colorway"] });
   return (
     <div role="radiogroup" aria-label="Style and colours" className="grid gap-3 sm:grid-cols-2">
-      {THEME_PRESET_ENUMS.map((p) => {
+      {PLANS.BASIC.themes.map((p) => {
         const theme = PRESETS[THEME_ID_BY_ENUM[p]];
         return (
           <div key={p} className={cn("space-y-2 rounded-lg border p-3", preset === p && "ring-2 ring-primary")}>

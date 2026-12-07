@@ -5,7 +5,8 @@ import { loadSiteContext, SECTION_ANCHOR } from "@/lib/content/site-context";
 import { formatBytes } from "@/lib/format";
 import { SiteShell } from "@/components/site/chrome/site-shell";
 import { DetailLayout } from "@/components/site/chrome/detail-layout";
-import { ResourceActionLink, resourceAction } from "@/components/site/sections/resources";
+import { gateOpen, ResourceActionLink, resourceAction } from "@/components/site/sections/resources";
+import { ResourceGate } from "@/components/site/islands/resource-gate";
 import { Tag } from "@/components/site/ui/tag";
 import { JsonLd } from "@/components/site/json-ld";
 import { buildMetadata } from "@/lib/seo/metadata";
@@ -53,7 +54,28 @@ export default async function ResourcePage({ params }: PageProps<"/sites/[site]/
           </Tag>
           <h1 className="tp-heading m-0 text-h2">{pick(resource.title)}</h1>
           {resource.description ? <p className="m-0 text-lead text-muted">{pick(resource.description)}</p> : null}
-          <ResourceActionLink action={resourceAction(resource, ctx)} size="md" />
+          {resource.gated && gateOpen(ctx) ? (
+            <ResourceGate
+              siteId={ctx.data.site.id}
+              resourceId={resource.id}
+              locale={ctx.locale}
+              labels={{
+                title: t("gate.title"),
+                lede: t("gate.lede"),
+                name: t("form.name"),
+                phone: t("form.phone"),
+                submit: t("gate.submit"),
+                sending: t("form.sending"),
+                ready: t("gate.ready"),
+                download: t("cta.download"),
+                privacy: t("gate.privacy"),
+                honeypot: t("form.honeypot"),
+                errors: { name: t("form.error.name"), phone: t("form.error.phone"), rate: t("form.error.rate"), server: t("form.error.server") },
+              }}
+            />
+          ) : (
+            <ResourceActionLink action={resourceAction(resource, ctx)} size="md" />
+          )}
         </article>
       </DetailLayout>
     </SiteShell>

@@ -28,6 +28,7 @@ const field = "tp-border tp-transition mt-1.5 block w-full rounded-control borde
 export function EnquiryForm({ siteId, locale, classes, labels }: { siteId: string; locale: string; classes: { id: string; label: string }[]; labels: EnquiryLabels }) {
   const [state, action, pending] = useActionState<EnquiryState, FormData>(submitEnquiry, { status: "idle" });
   const id = useId();
+  const typed = state.status === "error" ? (state.values ?? {}) : {};
   const invalid = (f: EnquiryField) => state.status === "error" && state.fields.includes(f);
   const err = (f: EnquiryField) =>
     invalid(f) ? (
@@ -63,19 +64,19 @@ export function EnquiryForm({ siteId, locale, classes, labels }: { siteId: strin
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-small font-semibold">
           {labels.name}
-          <input name="name" type="text" autoComplete="name" required maxLength={80} className={cn(field, "min-h-12")} {...a11y("name")} />
+          <input name="name" type="text" autoComplete="name" required maxLength={80} defaultValue={typed.name} className={cn(field, "min-h-12")} {...a11y("name")} />
           {err("name")}
         </label>
         <label className="block text-small font-semibold">
           {labels.phone}
-          <input name="phone" type="tel" inputMode="tel" autoComplete="tel" required className={cn(field, "min-h-12")} {...a11y("phone")} />
+          <input name="phone" type="tel" inputMode="tel" autoComplete="tel" required defaultValue={typed.phone} className={cn(field, "min-h-12")} {...a11y("phone")} />
           {err("phone")}
         </label>
       </div>
       {classes.length ? (
         <label className="block text-small font-semibold">
           {labels.class}
-          <select name="classId" defaultValue="" className={cn(field, "min-h-12")}>
+          <select name="classId" defaultValue={typed.classId ?? ""} className={cn(field, "min-h-12")}>
             {classes.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
@@ -87,7 +88,7 @@ export function EnquiryForm({ siteId, locale, classes, labels }: { siteId: strin
       ) : null}
       <label className="block text-small font-semibold">
         {labels.message} <span className="font-normal text-muted">{labels.optional}</span>
-        <textarea name="message" rows={3} maxLength={1000} className={cn(field, "rounded-[min(var(--tp-radius-control),1rem)] py-3")} {...a11y("message")} />
+        <textarea name="message" rows={3} maxLength={1000} defaultValue={typed.message} className={cn(field, "rounded-[min(var(--tp-radius-control),1rem)] py-3")} {...a11y("message")} />
         {err("message")}
       </label>
       {state.status === "error" && (state.error === "rate" || state.error === "server") ? (

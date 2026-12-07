@@ -243,6 +243,7 @@ model Site {
   leads        Lead[]
   snapshots    SiteSnapshot[]  @relation("SiteSnapshots")
   auditLogs    AuditLog[]
+  pageViews    PageViewDaily[]
 }
 
 model Membership {
@@ -522,6 +523,19 @@ model AuditLog {
   createdAt      DateTime @default(now())
 
   @@index([siteId, createdAt])
+}
+
+/// Page views per site, Sri Lanka day and path (phase 7 analytics, shown on Pro). Counted by the
+/// proxy for real page loads only (no prefetches or known bots). No IPs, cookies or visitor ids.
+model PageViewDaily {
+  siteId String
+  site   Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  day    DateTime @db.Date
+  path   String // as requested, with any locale prefix: "/", "/si", "/classes/x"
+  views  Int      @default(0)
+
+  @@id([siteId, day, path])
+  @@index([siteId, day])
 }
 
 model WebhookEvent {

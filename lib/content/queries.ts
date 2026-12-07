@@ -8,7 +8,7 @@ import { localizedSchema, type Localized } from "@/lib/validation/common";
 import type { TiptapDoc } from "@/lib/rich-text/doc";
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
 import { parseSiteParam } from "@/lib/tenancy/host";
-import type { DomainStatus } from "@/lib/generated/prisma/enums";
+import type { DomainStatus, SitePlan } from "@/lib/generated/prisma/enums";
 
 /**
  * Cached reads for public sites (docs/architecture.md §5). Tags:
@@ -26,7 +26,9 @@ export const postsTag = (siteId: string) => `site:${siteId}:posts`;
 
 /**
  * customDomain/domainStatus come from the Site row, not the snapshot, so the canonical address
- * changes as soon as a domain is verified (domain actions call updateTag(`site:${id}`)).
+ * changes as soon as a domain is verified (domain actions call updateTag(`site:${id}`)). So does
+ * `plan`, for features that follow the plan at once (the resource gate); the footer credit and the
+ * theme use the plan in the snapshot (`data.site.plan`) and change at the next publish.
  */
 export type PublishedSite = {
   id: string;
@@ -36,6 +38,7 @@ export type PublishedSite = {
   version: number;
   customDomain: string | null;
   domainStatus: DomainStatus;
+  plan: SitePlan;
 };
 
 /** The published snapshot of an ACTIVE site, or null (unknown, unpublished, draft or suspended). */
@@ -55,7 +58,7 @@ export async function getPublishedSite(slug: string): Promise<PublishedSite | nu
     console.error(`[sites] snapshot of ${slug} has an unknown version; republish the site`);
     return null;
   }
-  return { id: row.id, slug: row.slug, data, version: row.publishedSnapshot.version, customDomain: row.customDomain, domainStatus: row.domainStatus };
+  return { id: row.id, slug: row.slug, data, version: row.publishedSnapshot.version, customDomain: row.customDomain, domainStatus: row.domainStatus, plan: row.plan };
 }
 
 export async function getLiveClassState(siteId: string): Promise<LiveClassState[]> {
@@ -141,7 +144,7 @@ export async function getDraftSite(slug: string): Promise<PublishedSite | null> 
   if (!row) return null;
   const draft = await buildDraftData(row.id);
   if (!draft) return null;
-  return { id: row.id, slug: row.slug, data: draft.data, version: 0, customDomain: row.customDomain, domainStatus: row.domainStatus };
+  return { id: row.id, slug: row.slug, data: draft.data, version: 0, customDomain: row.customDomain, domainStatus: row.domainStatus, plan: row.plan };
 }
 
 /** Dashboard preview of a post in any state; a draft without a date shows today's. */

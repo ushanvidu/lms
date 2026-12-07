@@ -92,7 +92,7 @@ function snapshot(overrides: { settings?: Partial<SnapshotData["settings"]>; pro
 }
 
 function context(data: SnapshotData, opts: { locale?: string; siteParam?: string; customDomain?: string | null; domainStatus?: PublishedSite["domainStatus"]; posts?: PublishedPost[] } = {}): SiteContext {
-  const site: PublishedSite = { id: data.site.id, slug: data.site.slug, data, version: 3, customDomain: opts.customDomain ?? null, domainStatus: opts.domainStatus ?? "NONE" };
+  const site: PublishedSite = { id: data.site.id, slug: data.site.slug, data, version: 3, customDomain: opts.customDomain ?? null, domainStatus: opts.domainStatus ?? "NONE", plan: data.site.plan };
   const live: LiveClassState[] = data.classes.map((c) => ({ id: c.id, seatsLeft: 10, status: "OPEN" }));
   return buildSiteContext({ site, siteParam: opts.siteParam ?? data.site.slug, localeParam: opts.locale ?? "default", live, posts: opts.posts ?? [], platformDomain: PLATFORM, lmsLogin: null });
 }

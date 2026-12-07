@@ -30,13 +30,15 @@ async function Leads({ params, searchParams }: Pick<PageProps<"/dashboard/sites/
   const show = (await searchParams).show;
   const filter: Filter = show === "new" || show === "archived" ? show : "all";
   const ctx = await pageContext(siteId);
-  const [leads, classes, counts] = await Promise.all([
+  const [leads, classes, resources, counts] = await Promise.all([
     ctx.db.lead.findMany({ where: { status: { in: [...FILTERS[filter].status] } }, orderBy: { createdAt: "desc" }, take: 200 }),
     ctx.db.class.findMany({ select: { id: true, subject: true, gradeOrBatch: true } }),
+    ctx.db.resource.findMany({ select: { id: true, title: true } }),
     ctx.db.lead.groupBy({ by: ["status"], _count: true }),
   ]);
   const count = (s: string) => counts.find((c) => c.status === s)?._count ?? 0;
   const classLabel = new Map(classes.map((c) => [c.id, `${pickText(c.subject, ctx.defaultLocale)} · ${pickText(c.gradeOrBatch, ctx.defaultLocale)}`]));
+  const resourceLabel = new Map(resources.map((r) => [r.id, pickText(r.title, ctx.defaultLocale)]));
   const base = `/sites/${siteId}/leads`;
 
   return (
@@ -88,6 +90,7 @@ async function Leads({ params, searchParams }: Pick<PageProps<"/dashboard/sites/
                 <p className="ml-auto text-xs text-muted-foreground">{dateFormat.format(l.createdAt)}</p>
               </div>
               {l.classId && classLabel.get(l.classId) ? <p className="text-sm text-muted-foreground">Class: {classLabel.get(l.classId)}</p> : null}
+              {l.kind === "RESOURCE_DOWNLOAD" ? <p className="text-sm text-muted-foreground">Downloaded: {(l.resourceId && resourceLabel.get(l.resourceId)) || "a resource"}</p> : null}
               {l.message ? (
                 <p className="text-sm whitespace-pre-wrap" lang={LOCALE_LABELS[l.locale].htmlLang}>
                   {l.message}

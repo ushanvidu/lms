@@ -8,7 +8,7 @@ import { env } from "@/lib/env";
  */
 
 function createClient() {
-  const adapter = new PrismaPg({ connectionString: env().DATABASE_URL });
+  const adapter = new PrismaPg({ connectionString: env().DATABASE_URL_POOLED ?? env().DATABASE_URL });
   return new PrismaClient({ adapter });
 }
 

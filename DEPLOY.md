@@ -20,7 +20,11 @@ The app routes all of them itself (`proxy.ts`), so every host must reach the **s
 
 ## 1. Vercel
 
-### 1.1 Database: Supabase Postgres
+### 1.1 Database
+
+**Current setup:** Prisma Postgres from the Vercel Marketplace, in Singapore (D2). The integration sets `DATABASE_URL` and `DATABASE_URL_POOLED`, and each production build runs `prisma migrate deploy` (`vercel-build` in `package.json`). Preview deployments share the database and never migrate it. Functions run in `sin1` (`vercel.json`).
+
+The steps below are the Supabase alternative.
 
 1. Create a Supabase project in a region close to Sri Lanka, such as Mumbai (`ap-south-1`) or Singapore. Only the database is used: no Supabase Auth or Storage.
 2. Get two connection strings:
@@ -132,7 +136,7 @@ Static schedules are active in production only. To run the job by hand:
 curl -H "Authorization: Bearer $CRON_SECRET" https://tutorsites.lk/api/cron/maintenance
 ```
 
-On the Hobby plan, schedules get a 15-minute jitter window. The schedule works there, but posts may appear up to about 30 minutes late.
+On the Hobby plan, schedules get a 15-minute jitter window (leave `jitter` out of `vercel.json`, or the deploy is refused). The schedule works there, but posts may appear up to about 30 minutes late.
 
 ### 1.8 Error monitoring
 

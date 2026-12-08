@@ -26,6 +26,8 @@ export const envSchema = z
 
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     DIRECT_URL: optionalString.pipe(z.url({ protocol: /^postgres(ql)?$/ }).optional()),
+    // Set by the Prisma Postgres integration on Vercel; preferred at runtime when present.
+    DATABASE_URL_POOLED: optionalString.pipe(z.url({ protocol: /^postgres(ql)?$/ }).optional()),
 
     BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
     GOOGLE_CLIENT_ID: optionalString,
